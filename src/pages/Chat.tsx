@@ -1,33 +1,53 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import ChatSidebar from "@/components/chat/ChatSidebar";
 import ChatWindow from "@/components/chat/ChatWindow";
 import EmptyChat from "@/components/chat/EmptyChat";
 import SettingsPanel from "@/components/chat/SettingsPanel";
+import { useAuth } from "@/hooks/useAuth";
 
 const Chat = () => {
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
-  const [showSettings, setShowSettings] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!loading && !user) {
+      navigate("/login");
+    }
+  }, [user, loading, navigate]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="animate-pulse text-primary">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return null;
+  }
 
   return (
     <div className="h-screen flex bg-background overflow-hidden">
-      {/* Sidebar */}
       <ChatSidebar
         selectedChat={selectedChat}
         onSelectChat={setSelectedChat}
-        onOpenSettings={() => setShowSettings(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
-
-      {/* Main Chat Area */}
+      
       {selectedChat ? (
         <ChatWindow chatId={selectedChat} />
       ) : (
         <EmptyChat />
       )}
 
-      {/* Settings Modal */}
-      {showSettings && (
-        <SettingsPanel onClose={() => setShowSettings(false)} />
-      )}
+      <SettingsPanel 
+        open={settingsOpen} 
+        onOpenChange={setSettingsOpen} 
+      />
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import { Shield } from "lucide-react";
+import vozlookLogo from "@/assets/vozlook-logo.png";
 
 interface LogoProps {
   size?: "sm" | "md" | "lg";
@@ -7,9 +7,9 @@ interface LogoProps {
 
 const Logo = ({ size = "md", showText = true }: LogoProps) => {
   const sizeClasses = {
-    sm: "w-8 h-8",
-    md: "w-10 h-10",
-    lg: "w-14 h-14",
+    sm: "w-10 h-10",
+    md: "w-12 h-12",
+    lg: "w-16 h-16",
   };
 
   const textSizes = {
@@ -21,10 +21,11 @@ const Logo = ({ size = "md", showText = true }: LogoProps) => {
   return (
     <div className="flex items-center gap-3">
       <div className={`${sizeClasses[size]} relative`}>
-        <div className="absolute inset-0 bg-primary/30 rounded-xl blur-lg animate-pulse-glow" />
-        <div className="relative w-full h-full bg-gradient-to-br from-primary to-accent rounded-xl flex items-center justify-center shadow-lg">
-          <Shield className="w-1/2 h-1/2 text-primary-foreground" strokeWidth={2.5} />
-        </div>
+        <img 
+          src={vozlookLogo} 
+          alt="VOZLOOK Logo" 
+          className="w-full h-full object-contain"
+        />
       </div>
       {showText && (
         <div className="flex flex-col">
