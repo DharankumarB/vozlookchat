@@ -18,28 +18,53 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
 
 interface SettingsPanelProps {
-  onClose: () => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
-const SettingsPanel = ({ onClose }: SettingsPanelProps) => {
+const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
   const navigate = useNavigate();
+  const { user, signOut } = useAuth();
+  const { toast } = useToast();
   const [readReceipts, setReadReceipts] = useState(true);
   const [onlineStatus, setOnlineStatus] = useState(true);
   const [lastSeen, setLastSeen] = useState(true);
   const [twoFactor, setTwoFactor] = useState(false);
 
+  const handleLogout = async () => {
+    await signOut();
+    toast({
+      title: "Logged out",
+      description: "You have been securely logged out",
+    });
+    onOpenChange(false);
+    navigate("/");
+  };
+
+  // Get user initials from email or name
+  const getUserInitials = () => {
+    if (user?.user_metadata?.full_name) {
+      return user.user_metadata.full_name
+        .split(' ')
+        .map((n: string) => n[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase();
+    }
+    return user?.email?.slice(0, 2).toUpperCase() || 'U';
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-      <div className="w-full max-w-lg max-h-[90vh] bg-card border border-border rounded-2xl shadow-2xl overflow-hidden animate-slide-up">
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-border">
-          <h2 className="text-xl font-bold text-foreground">Settings</h2>
-          <Button variant="ghost" size="icon" onClick={onClose}>
-            <X className="w-5 h-5" />
-          </Button>
-        </div>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-hidden p-0 bg-card border-border">
+        <DialogHeader className="p-6 border-b border-border">
+          <DialogTitle className="text-xl font-bold text-foreground">Settings</DialogTitle>
+        </DialogHeader>
 
         {/* Content */}
         <div className="overflow-y-auto max-h-[calc(90vh-80px)]">
@@ -48,16 +73,18 @@ const SettingsPanel = ({ onClose }: SettingsPanelProps) => {
             <div className="flex items-center gap-4">
               <div className="relative">
                 <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary to-accent flex items-center justify-center text-2xl font-bold text-primary-foreground">
-                  JD
+                  {getUserInitials()}
                 </div>
                 <button className="absolute -bottom-1 -right-1 w-8 h-8 bg-secondary rounded-full flex items-center justify-center border-2 border-card hover:bg-secondary/80 transition-colors">
                   <Camera className="w-4 h-4" />
                 </button>
               </div>
               <div>
-                <h3 className="text-lg font-semibold text-foreground">John Doe</h3>
-                <p className="text-sm text-muted-foreground">john.doe@example.com</p>
-                <p className="text-xs text-primary mt-1">Edit Profile</p>
+                <h3 className="text-lg font-semibold text-foreground">
+                  {user?.user_metadata?.full_name || 'User'}
+                </h3>
+                <p className="text-sm text-muted-foreground">{user?.email}</p>
+                <p className="text-xs text-primary mt-1 cursor-pointer hover:underline">Edit Profile</p>
               </div>
             </div>
           </div>
@@ -167,15 +194,15 @@ const SettingsPanel = ({ onClose }: SettingsPanelProps) => {
             <Button 
               variant="destructive" 
               className="w-full"
-              onClick={() => navigate("/")}
+              onClick={handleLogout}
             >
               <LogOut className="w-4 h-4 mr-2" />
               Sign Out
             </Button>
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };
 

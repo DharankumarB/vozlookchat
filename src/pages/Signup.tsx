@@ -1,16 +1,27 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Logo from "@/components/Logo";
 import { Eye, EyeOff, Lock, Mail, User, ArrowLeft, Check, X } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
 
 const Signup = () => {
   const navigate = useNavigate();
+  const { signUp, user, loading } = useAuth();
+  const { toast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!loading && user) {
+      navigate("/chat");
+    }
+  }, [user, loading, navigate]);
 
   const passwordStrength = {
     hasLength: password.length >= 8,
@@ -21,10 +32,55 @@ const Signup = () => {
 
   const strengthScore = Object.values(passwordStrength).filter(Boolean).length;
 
-  const handleSignup = (e: React.FormEvent) => {
+  const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
-    navigate("/chat");
+    
+    if (!name || !email || !password) {
+      toast({
+        title: "Error",
+        description: "Please fill in all fields",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (strengthScore < 3) {
+      toast({
+        title: "Weak password",
+        description: "Please create a stronger password",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+    const { error } = await signUp(email, password, name);
+    setIsSubmitting(false);
+
+    if (error) {
+      toast({
+        title: "Signup failed",
+        description: error.message.includes("already registered") 
+          ? "This email is already registered. Please sign in instead." 
+          : error.message,
+        variant: "destructive",
+      });
+    } else {
+      toast({
+        title: "Account created!",
+        description: "Welcome to VOZLOOK Secure Chat",
+      });
+      navigate("/chat");
+    }
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="animate-pulse text-primary">Loading...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background flex">
@@ -78,6 +134,7 @@ const Signup = () => {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     className="pl-11"
+                    disabled={isSubmitting}
                   />
                 </div>
               </div>
@@ -93,6 +150,7 @@ const Signup = () => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="pl-11"
+                    disabled={isSubmitting}
                   />
                 </div>
               </div>
@@ -108,6 +166,7 @@ const Signup = () => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="pl-11 pr-11"
+                    disabled={isSubmitting}
                   />
                   <button
                     type="button"
@@ -159,8 +218,14 @@ const Signup = () => {
               </div>
 
               {/* Submit */}
-              <Button type="submit" variant="hero" size="lg" className="w-full mt-6">
-                Create Account
+              <Button 
+                type="submit" 
+                variant="hero" 
+                size="lg" 
+                className="w-full mt-6"
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? "Creating account..." : "Create Account"}
               </Button>
             </form>
 
