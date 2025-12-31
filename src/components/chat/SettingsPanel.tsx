@@ -1,0 +1,182 @@
+import { 
+  X, 
+  User, 
+  Shield, 
+  Bell, 
+  Palette, 
+  Key, 
+  Smartphone, 
+  LogOut,
+  ChevronRight,
+  Camera,
+  Lock,
+  Eye,
+  Clock,
+  Fingerprint
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+interface SettingsPanelProps {
+  onClose: () => void;
+}
+
+const SettingsPanel = ({ onClose }: SettingsPanelProps) => {
+  const navigate = useNavigate();
+  const [readReceipts, setReadReceipts] = useState(true);
+  const [onlineStatus, setOnlineStatus] = useState(true);
+  const [lastSeen, setLastSeen] = useState(true);
+  const [twoFactor, setTwoFactor] = useState(false);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
+      <div className="w-full max-w-lg max-h-[90vh] bg-card border border-border rounded-2xl shadow-2xl overflow-hidden animate-slide-up">
+        {/* Header */}
+        <div className="flex items-center justify-between p-6 border-b border-border">
+          <h2 className="text-xl font-bold text-foreground">Settings</h2>
+          <Button variant="ghost" size="icon" onClick={onClose}>
+            <X className="w-5 h-5" />
+          </Button>
+        </div>
+
+        {/* Content */}
+        <div className="overflow-y-auto max-h-[calc(90vh-80px)]">
+          {/* Profile Section */}
+          <div className="p-6 border-b border-border">
+            <div className="flex items-center gap-4">
+              <div className="relative">
+                <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary to-accent flex items-center justify-center text-2xl font-bold text-primary-foreground">
+                  JD
+                </div>
+                <button className="absolute -bottom-1 -right-1 w-8 h-8 bg-secondary rounded-full flex items-center justify-center border-2 border-card hover:bg-secondary/80 transition-colors">
+                  <Camera className="w-4 h-4" />
+                </button>
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-foreground">John Doe</h3>
+                <p className="text-sm text-muted-foreground">john.doe@example.com</p>
+                <p className="text-xs text-primary mt-1">Edit Profile</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Privacy Settings */}
+          <div className="p-6 border-b border-border">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-4">
+              <Shield className="w-4 h-4" />
+              Privacy
+            </h3>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Eye className="w-5 h-5 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm font-medium text-foreground">Read Receipts</p>
+                    <p className="text-xs text-muted-foreground">Let others know when you've read messages</p>
+                  </div>
+                </div>
+                <Switch checked={readReceipts} onCheckedChange={setReadReceipts} />
+              </div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <User className="w-5 h-5 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm font-medium text-foreground">Online Status</p>
+                    <p className="text-xs text-muted-foreground">Show when you're online</p>
+                  </div>
+                </div>
+                <Switch checked={onlineStatus} onCheckedChange={setOnlineStatus} />
+              </div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Clock className="w-5 h-5 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm font-medium text-foreground">Last Seen</p>
+                    <p className="text-xs text-muted-foreground">Show your last activity time</p>
+                  </div>
+                </div>
+                <Switch checked={lastSeen} onCheckedChange={setLastSeen} />
+              </div>
+            </div>
+          </div>
+
+          {/* Security Settings */}
+          <div className="p-6 border-b border-border">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-4">
+              <Lock className="w-4 h-4" />
+              Security
+            </h3>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Fingerprint className="w-5 h-5 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm font-medium text-foreground">Two-Factor Authentication</p>
+                    <p className="text-xs text-muted-foreground">Add extra security to your account</p>
+                  </div>
+                </div>
+                <Switch checked={twoFactor} onCheckedChange={setTwoFactor} />
+              </div>
+              <button className="w-full flex items-center justify-between p-3 rounded-lg hover:bg-secondary/50 transition-colors">
+                <div className="flex items-center gap-3">
+                  <Key className="w-5 h-5 text-muted-foreground" />
+                  <div className="text-left">
+                    <p className="text-sm font-medium text-foreground">Encryption Keys</p>
+                    <p className="text-xs text-muted-foreground">Manage your encryption keys</p>
+                  </div>
+                </div>
+                <ChevronRight className="w-5 h-5 text-muted-foreground" />
+              </button>
+              <button className="w-full flex items-center justify-between p-3 rounded-lg hover:bg-secondary/50 transition-colors">
+                <div className="flex items-center gap-3">
+                  <Smartphone className="w-5 h-5 text-muted-foreground" />
+                  <div className="text-left">
+                    <p className="text-sm font-medium text-foreground">Active Sessions</p>
+                    <p className="text-xs text-muted-foreground">View and manage your devices</p>
+                  </div>
+                </div>
+                <ChevronRight className="w-5 h-5 text-muted-foreground" />
+              </button>
+            </div>
+          </div>
+
+          {/* Other Settings */}
+          <div className="p-6 border-b border-border">
+            <div className="space-y-2">
+              <button className="w-full flex items-center justify-between p-3 rounded-lg hover:bg-secondary/50 transition-colors">
+                <div className="flex items-center gap-3">
+                  <Bell className="w-5 h-5 text-muted-foreground" />
+                  <span className="text-sm font-medium text-foreground">Notifications</span>
+                </div>
+                <ChevronRight className="w-5 h-5 text-muted-foreground" />
+              </button>
+              <button className="w-full flex items-center justify-between p-3 rounded-lg hover:bg-secondary/50 transition-colors">
+                <div className="flex items-center gap-3">
+                  <Palette className="w-5 h-5 text-muted-foreground" />
+                  <span className="text-sm font-medium text-foreground">Appearance</span>
+                </div>
+                <ChevronRight className="w-5 h-5 text-muted-foreground" />
+              </button>
+            </div>
+          </div>
+
+          {/* Logout */}
+          <div className="p-6">
+            <Button 
+              variant="destructive" 
+              className="w-full"
+              onClick={() => navigate("/")}
+            >
+              <LogOut className="w-4 h-4 mr-2" />
+              Sign Out
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default SettingsPanel;
