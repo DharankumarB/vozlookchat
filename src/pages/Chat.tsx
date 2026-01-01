@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 
 const Chat = () => {
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
+  const [selectedChatName, setSelectedChatName] = useState<string>("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { user, loading } = useAuth();
   const navigate = useNavigate();
@@ -30,16 +31,21 @@ const Chat = () => {
     return null;
   }
 
+  const handleSelectChat = (id: string, name: string) => {
+    setSelectedChat(id);
+    setSelectedChatName(name);
+  };
+
   return (
     <div className="h-screen flex bg-background overflow-hidden">
       <ChatSidebar
         selectedChat={selectedChat}
-        onSelectChat={setSelectedChat}
+        onSelectChat={handleSelectChat}
         onOpenSettings={() => setSettingsOpen(true)}
       />
       
       {selectedChat ? (
-        <ChatWindow chatId={selectedChat} />
+        <ChatWindow chatId={selectedChat} contactName={selectedChatName} />
       ) : (
         <EmptyChat />
       )}

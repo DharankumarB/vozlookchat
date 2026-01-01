@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { 
   Phone, 
   Video, 
@@ -13,74 +13,146 @@ import {
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 
 interface Message {
   id: string;
   content: string;
-  sender: "me" | "other";
-  time: string;
-  status: "sent" | "delivered" | "read";
+  sender_id: string;
+  receiver_id: string;
+  created_at: string;
+  read_at: string | null;
 }
-
-const mockMessages: Message[] = [
-  {
-    id: "1",
-    content: "Hey! Did you get the encrypted files I sent?",
-    sender: "other",
-    time: "10:30 AM",
-    status: "read",
-  },
-  {
-    id: "2",
-    content: "Yes, just received them. Decrypting now...",
-    sender: "me",
-    time: "10:32 AM",
-    status: "read",
-  },
-  {
-    id: "3",
-    content: "Perfect! Let me know if you have any issues with the keys.",
-    sender: "other",
-    time: "10:33 AM",
-    status: "read",
-  },
-  {
-    id: "4",
-    content: "The files are encrypted and ready. I've also updated the safety numbers for our conversation.",
-    sender: "other",
-    time: "10:35 AM",
-    status: "read",
-  },
-  {
-    id: "5",
-    content: "Great, I'll verify them now. Thanks for the update! 🔒",
-    sender: "me",
-    time: "10:36 AM",
-    status: "delivered",
-  },
-];
 
 interface ChatWindowProps {
   chatId: string;
+  contactName?: string;
 }
 
-const ChatWindow = ({ chatId }: ChatWindowProps) => {
+const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
   const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState(mockMessages);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [loading, setLoading] = useState(true);
+  const { user } = useAuth();
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const handleSend = () => {
-    if (!message.trim()) return;
-    
-    const newMessage: Message = {
-      id: Date.now().toString(),
-      content: message,
-      sender: "me",
-      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      status: "sent",
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  // Fetch messages between current user and selected contact
+  useEffect(() => {
+    if (!user || !chatId) return;
+
+    const fetchMessages = async () => {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from("messages")
+        .select("*")
+        .or(`and(sender_id.eq.${user.id},receiver_id.eq.${chatId}),and(sender_id.eq.${chatId},receiver_id.eq.${user.id})`)
+        .order("created_at", { ascending: true });
+
+      if (error) {
+        console.error("Error fetching messages:", error);
+      } else {
+        setMessages(data || []);
+      }
+      setLoading(false);
     };
-    
-    setMessages([...messages, newMessage]);
-    setMessage("");
+
+    fetchMessages();
+
+    // Mark unread messages as read
+    const markAsRead = async () => {
+      await supabase
+        .from("messages")
+        .update({ read_at: new Date().toISOString() })
+        .eq("sender_id", chatId)
+        .eq("receiver_id", user.id)
+        .is("read_at", null);
+    };
+    markAsRead();
+  }, [user, chatId]);
+
+  // Subscribe to realtime messages
+  useEffect(() => {
+    if (!user || !chatId) return;
+
+    const channel = supabase
+      .channel(`messages-${chatId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+        },
+        (payload) => {
+          const newMessage = payload.new as Message;
+          // Only add if it's part of this conversation
+          if (
+            (newMessage.sender_id === user.id && newMessage.receiver_id === chatId) ||
+            (newMessage.sender_id === chatId && newMessage.receiver_id === user.id)
+          ) {
+            setMessages((prev) => {
+              // Avoid duplicates
+              if (prev.some(m => m.id === newMessage.id)) return prev;
+              return [...prev, newMessage];
+            });
+
+            // Mark as read if received
+            if (newMessage.sender_id === chatId) {
+              supabase
+                .from("messages")
+                .update({ read_at: new Date().toISOString() })
+                .eq("id", newMessage.id);
+            }
+          }
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "messages",
+        },
+        (payload) => {
+          const updatedMessage = payload.new as Message;
+          setMessages((prev) =>
+            prev.map((m) => (m.id === updatedMessage.id ? updatedMessage : m))
+          );
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user, chatId]);
+
+  // Scroll to bottom when messages change
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  const handleSend = async () => {
+    if (!message.trim() || !user) return;
+
+    const newMessage = {
+      sender_id: user.id,
+      receiver_id: chatId,
+      content: message.trim(),
+    };
+
+    const { error } = await supabase.from("messages").insert(newMessage);
+
+    if (error) {
+      console.error("Error sending message:", error);
+    } else {
+      setMessage("");
+    }
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -90,6 +162,22 @@ const ChatWindow = ({ chatId }: ChatWindowProps) => {
     }
   };
 
+  const formatTime = (dateString: string) => {
+    return new Date(dateString).toLocaleTimeString([], { 
+      hour: "2-digit", 
+      minute: "2-digit" 
+    });
+  };
+
+  const getInitials = (name: string) => {
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2);
+  };
+
   return (
     <div className="flex-1 flex flex-col h-full bg-background">
       {/* Chat Header */}
@@ -97,13 +185,13 @@ const ChatWindow = ({ chatId }: ChatWindowProps) => {
         <div className="flex items-center gap-4">
           <div className="relative">
             <div className="w-11 h-11 rounded-full bg-gradient-to-br from-primary/50 to-accent/50 flex items-center justify-center text-sm font-medium">
-              AC
+              {getInitials(contactName)}
             </div>
             <div className="absolute bottom-0 right-0 w-3 h-3 bg-online rounded-full border-2 border-background" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="font-semibold text-foreground">Alice Chen</h2>
+              <h2 className="font-semibold text-foreground">{contactName}</h2>
               <Shield className="w-4 h-4 text-primary" />
             </div>
             <p className="text-xs text-muted-foreground">Online • Encrypted</p>
@@ -133,38 +221,49 @@ const ChatWindow = ({ chatId }: ChatWindowProps) => {
           </div>
         </div>
 
-        {messages.map((msg) => (
-          <div
-            key={msg.id}
-            className={`flex ${msg.sender === "me" ? "justify-end" : "justify-start"}`}
-          >
+        {loading ? (
+          <div className="flex justify-center">
+            <span className="text-muted-foreground">Loading messages...</span>
+          </div>
+        ) : messages.length === 0 ? (
+          <div className="flex justify-center">
+            <span className="text-muted-foreground">No messages yet. Say hello!</span>
+          </div>
+        ) : (
+          messages.map((msg) => (
             <div
-              className={`max-w-md px-4 py-3 rounded-2xl ${
-                msg.sender === "me"
-                  ? "bg-primary text-primary-foreground rounded-br-md"
-                  : "glass rounded-bl-md"
-              }`}
+              key={msg.id}
+              className={`flex ${msg.sender_id === user?.id ? "justify-end" : "justify-start"}`}
             >
-              <p className="text-sm">{msg.content}</p>
-              <div className={`flex items-center gap-1 mt-1 ${
-                msg.sender === "me" ? "justify-end" : "justify-start"
-              }`}>
-                <span className={`text-xs ${
-                  msg.sender === "me" ? "text-primary-foreground/70" : "text-muted-foreground"
+              <div
+                className={`max-w-md px-4 py-3 rounded-2xl ${
+                  msg.sender_id === user?.id
+                    ? "bg-primary text-primary-foreground rounded-br-md"
+                    : "glass rounded-bl-md"
+                }`}
+              >
+                <p className="text-sm">{msg.content}</p>
+                <div className={`flex items-center gap-1 mt-1 ${
+                  msg.sender_id === user?.id ? "justify-end" : "justify-start"
                 }`}>
-                  {msg.time}
-                </span>
-                {msg.sender === "me" && (
-                  msg.status === "read" ? (
-                    <CheckCheck className="w-4 h-4 text-primary-foreground/70" />
-                  ) : (
-                    <Check className="w-4 h-4 text-primary-foreground/70" />
-                  )
-                )}
+                  <span className={`text-xs ${
+                    msg.sender_id === user?.id ? "text-primary-foreground/70" : "text-muted-foreground"
+                  }`}>
+                    {formatTime(msg.created_at)}
+                  </span>
+                  {msg.sender_id === user?.id && (
+                    msg.read_at ? (
+                      <CheckCheck className="w-4 h-4 text-primary-foreground/70" />
+                    ) : (
+                      <Check className="w-4 h-4 text-primary-foreground/70" />
+                    )
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          ))
+        )}
+        <div ref={messagesEndRef} />
       </div>
 
       {/* Message Input */}

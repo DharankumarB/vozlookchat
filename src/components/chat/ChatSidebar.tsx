@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Search, Settings, Edit, Shield, Phone, Video, LogOut } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import Logo from "@/components/Logo";
@@ -7,68 +7,25 @@ import CallDialog from "./CallDialog";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 
-interface Chat {
+interface Contact {
   id: string;
-  name: string;
-  avatar: string;
-  lastMessage: string;
-  time: string;
+  contact_user_id: string;
+  nickname: string | null;
+  profile?: {
+    full_name: string | null;
+    avatar_url: string | null;
+    status_message: string | null;
+  };
+  lastMessage?: string;
+  lastMessageTime?: string;
   unread: number;
-  online: boolean;
 }
-
-const mockChats: Chat[] = [
-  {
-    id: "1",
-    name: "Alice Chen",
-    avatar: "AC",
-    lastMessage: "The files are encrypted and ready",
-    time: "2m",
-    unread: 3,
-    online: true,
-  },
-  {
-    id: "2",
-    name: "Bob Martinez",
-    avatar: "BM",
-    lastMessage: "Got it, thanks!",
-    time: "15m",
-    unread: 0,
-    online: true,
-  },
-  {
-    id: "3",
-    name: "Security Team",
-    avatar: "ST",
-    lastMessage: "New protocol update deployed",
-    time: "1h",
-    unread: 1,
-    online: false,
-  },
-  {
-    id: "4",
-    name: "David Kim",
-    avatar: "DK",
-    lastMessage: "Let's discuss tomorrow",
-    time: "3h",
-    unread: 0,
-    online: false,
-  },
-  {
-    id: "5",
-    name: "Emma Wilson",
-    avatar: "EW",
-    lastMessage: "🔒 Voice message",
-    time: "1d",
-    unread: 0,
-    online: true,
-  },
-];
 
 interface ChatSidebarProps {
   selectedChat: string | null;
-  onSelectChat: (id: string) => void;
+  onSelectChat: (id: string, name: string) => void;
   onOpenSettings: () => void;
 }
 
@@ -77,12 +34,138 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings }: ChatSidebar
   const [callOpen, setCallOpen] = useState(false);
   const [callingContact, setCallingContact] = useState("");
   const [isVideoCall, setIsVideoCall] = useState(false);
-  const { signOut } = useAuth();
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [loading, setLoading] = useState(true);
+  const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  const filteredChats = mockChats.filter((chat) =>
-    chat.name.toLowerCase().includes(searchQuery.toLowerCase())
+  // Fetch contacts with their profiles and last messages
+  useEffect(() => {
+    if (!user) return;
+
+    const fetchContacts = async () => {
+      setLoading(true);
+      
+      // Get contacts
+      const { data: contactsData, error: contactsError } = await supabase
+        .from("contacts")
+        .select("*")
+        .eq("user_id", user.id);
+
+      if (contactsError) {
+        console.error("Error fetching contacts:", contactsError);
+        setLoading(false);
+        return;
+      }
+
+      // Get profiles for all contacts
+      const contactUserIds = contactsData.map(c => c.contact_user_id);
+      
+      if (contactUserIds.length === 0) {
+        setContacts([]);
+        setLoading(false);
+        return;
+      }
+
+      const { data: profilesData } = await supabase
+        .from("profiles")
+        .select("*")
+        .in("user_id", contactUserIds);
+
+      // Get last messages for each contact
+      const contactsWithDetails = await Promise.all(
+        contactsData.map(async (contact) => {
+          const profile = profilesData?.find(p => p.user_id === contact.contact_user_id);
+          
+          // Get last message
+          const { data: lastMessageData } = await supabase
+            .from("messages")
+            .select("content, created_at")
+            .or(`and(sender_id.eq.${user.id},receiver_id.eq.${contact.contact_user_id}),and(sender_id.eq.${contact.contact_user_id},receiver_id.eq.${user.id})`)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+
+          // Get unread count
+          const { count: unreadCount } = await supabase
+            .from("messages")
+            .select("*", { count: "exact", head: true })
+            .eq("sender_id", contact.contact_user_id)
+            .eq("receiver_id", user.id)
+            .is("read_at", null);
+
+          return {
+            ...contact,
+            profile: profile ? {
+              full_name: profile.full_name,
+              avatar_url: profile.avatar_url,
+              status_message: profile.status_message,
+            } : undefined,
+            lastMessage: lastMessageData?.content,
+            lastMessageTime: lastMessageData?.created_at,
+            unread: unreadCount || 0,
+          };
+        })
+      );
+
+      setContacts(contactsWithDetails);
+      setLoading(false);
+    };
+
+    fetchContacts();
+
+    // Subscribe to new messages to update unread counts and last messages
+    const channel = supabase
+      .channel("sidebar-messages")
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+        },
+        () => {
+          fetchContacts(); // Refetch to update unread counts
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user]);
+
+  const getDisplayName = (contact: Contact) => {
+    return contact.nickname || contact.profile?.full_name || "Unknown User";
+  };
+
+  const getInitials = (name: string) => {
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2);
+  };
+
+  const formatTime = (dateString?: string) => {
+    if (!dateString) return "";
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) return "now";
+    if (diffMins < 60) return `${diffMins}m`;
+    if (diffHours < 24) return `${diffHours}h`;
+    return `${diffDays}d`;
+  };
+
+  const filteredContacts = contacts.filter((contact) =>
+    getDisplayName(contact).toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const handleCall = (name: string, video: boolean = false) => {
@@ -146,64 +229,78 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings }: ChatSidebar
 
         {/* Chat List */}
         <div className="flex-1 overflow-y-auto">
-          {filteredChats.map((chat) => (
-            <div
-              key={chat.id}
-              className={`group w-full p-4 flex items-center gap-3 hover:bg-sidebar-accent transition-colors cursor-pointer ${
-                selectedChat === chat.id ? "bg-sidebar-accent" : ""
-              }`}
-              onClick={() => onSelectChat(chat.id)}
-            >
-              {/* Avatar */}
-              <div className="relative">
-                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-primary/50 to-accent/50 flex items-center justify-center text-sm font-medium text-foreground">
-                  {chat.avatar}
-                </div>
-                {chat.online && (
-                  <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-online rounded-full border-2 border-sidebar" />
-                )}
-              </div>
+          {loading ? (
+            <div className="p-4 text-center text-muted-foreground">
+              Loading contacts...
+            </div>
+          ) : filteredContacts.length === 0 ? (
+            <div className="p-4 text-center text-muted-foreground">
+              {searchQuery ? "No contacts found" : "No contacts yet. Add someone to start chatting!"}
+            </div>
+          ) : (
+            filteredContacts.map((contact) => {
+              const displayName = getDisplayName(contact);
+              return (
+                <div
+                  key={contact.id}
+                  className={`group w-full p-4 flex items-center gap-3 hover:bg-sidebar-accent transition-colors cursor-pointer ${
+                    selectedChat === contact.contact_user_id ? "bg-sidebar-accent" : ""
+                  }`}
+                  onClick={() => onSelectChat(contact.contact_user_id, displayName)}
+                >
+                  {/* Avatar */}
+                  <div className="relative">
+                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-primary/50 to-accent/50 flex items-center justify-center text-sm font-medium text-foreground">
+                      {getInitials(displayName)}
+                    </div>
+                  </div>
 
-              {/* Content */}
-              <div className="flex-1 min-w-0 text-left">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="font-medium text-foreground truncate">{chat.name}</span>
-                  <div className="flex items-center gap-1">
-                    {/* Call buttons - show on hover */}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleCall(chat.name, false);
-                      }}
-                      className="p-1.5 rounded-lg hover:bg-primary/20 transition-colors opacity-0 group-hover:opacity-100"
-                      title="Voice Call"
-                    >
-                      <Phone className="w-4 h-4 text-primary" />
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleCall(chat.name, true);
-                      }}
-                      className="p-1.5 rounded-lg hover:bg-primary/20 transition-colors opacity-0 group-hover:opacity-100"
-                      title="Video Call"
-                    >
-                      <Video className="w-4 h-4 text-primary" />
-                    </button>
-                    <span className="text-xs text-muted-foreground">{chat.time}</span>
+                  {/* Content */}
+                  <div className="flex-1 min-w-0 text-left">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-medium text-foreground truncate">{displayName}</span>
+                      <div className="flex items-center gap-1">
+                        {/* Call buttons - show on hover */}
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCall(displayName, false);
+                          }}
+                          className="p-1.5 rounded-lg hover:bg-primary/20 transition-colors opacity-0 group-hover:opacity-100"
+                          title="Voice Call"
+                        >
+                          <Phone className="w-4 h-4 text-primary" />
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCall(displayName, true);
+                          }}
+                          className="p-1.5 rounded-lg hover:bg-primary/20 transition-colors opacity-0 group-hover:opacity-100"
+                          title="Video Call"
+                        >
+                          <Video className="w-4 h-4 text-primary" />
+                        </button>
+                        <span className="text-xs text-muted-foreground">
+                          {formatTime(contact.lastMessageTime)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm text-muted-foreground truncate">
+                        {contact.lastMessage || "No messages yet"}
+                      </p>
+                      {contact.unread > 0 && (
+                        <span className="ml-2 px-2 py-0.5 text-xs font-medium bg-primary text-primary-foreground rounded-full">
+                          {contact.unread}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
-                <div className="flex items-center justify-between">
-                  <p className="text-sm text-muted-foreground truncate">{chat.lastMessage}</p>
-                  {chat.unread > 0 && (
-                    <span className="ml-2 px-2 py-0.5 text-xs font-medium bg-primary text-primary-foreground rounded-full">
-                      {chat.unread}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
+              );
+            })
+          )}
         </div>
 
         {/* Footer */}
