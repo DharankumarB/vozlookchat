@@ -37,7 +37,7 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
       if (profiles && profiles.length > 0) {
         const contactProfile = profiles[0];
         
-        // Add contact
+        // Add contact (bidirectional - both users get each other as contacts)
         const { error: insertError } = await supabase
           .from('contacts')
           .insert({
@@ -56,6 +56,14 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
             throw insertError;
           }
         } else {
+          // Also add reverse contact so the other user can chat back
+          await supabase
+            .from('contacts')
+            .insert({
+              user_id: contactProfile.user_id,
+              contact_user_id: user.id,
+            });
+          
           toast({
             title: "Contact added",
             description: `${contactProfile.full_name || 'User'} has been added to your contacts`,
