@@ -116,7 +116,7 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings }: ChatSidebar
     fetchContacts();
 
     // Subscribe to new messages to update unread counts and last messages
-    const channel = supabase
+    const messagesChannel = supabase
       .channel("sidebar-messages")
       .on(
         "postgres_changes",
@@ -131,8 +131,38 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings }: ChatSidebar
       )
       .subscribe();
 
+    // Subscribe to new contacts to update list in real-time
+    const contactsChannel = supabase
+      .channel("sidebar-contacts")
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "contacts",
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => {
+          fetchContacts(); // Refetch contacts when new one is added
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "DELETE",
+          schema: "public",
+          table: "contacts",
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => {
+          fetchContacts(); // Refetch contacts when one is deleted
+        }
+      )
+      .subscribe();
+
     return () => {
-      supabase.removeChannel(channel);
+      supabase.removeChannel(messagesChannel);
+      supabase.removeChannel(contactsChannel);
     };
   }, [user]);
 
@@ -191,7 +221,7 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings }: ChatSidebar
           <div className="flex items-center justify-between mb-4">
             <Logo size="sm" />
             <div className="flex items-center gap-1">
-              <AddContactDialog />
+              <AddContactDialog onContactAdded={() => {}} />
               <button 
                 className="p-2 rounded-lg hover:bg-sidebar-accent transition-colors"
                 title="New Chat"
