@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
-import { Search, Settings, Edit, Shield, Phone, Video, LogOut } from "lucide-react";
+import { Search, Settings, Edit, Shield, Phone, Video, LogOut, Users, MessageCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import Logo from "@/components/Logo";
 import AddContactDialog from "./AddContactDialog";
 import CallDialog from "./CallDialog";
@@ -257,46 +258,151 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings }: ChatSidebar
           </div>
         </div>
 
-        {/* Chat List */}
-        <div className="flex-1 overflow-y-auto">
-          {loading ? (
-            <div className="p-4 text-center text-muted-foreground">
-              Loading contacts...
-            </div>
-          ) : filteredContacts.length === 0 ? (
-            <div className="p-4 text-center text-muted-foreground">
-              {searchQuery ? "No contacts found" : "No contacts yet. Add someone to start chatting!"}
-            </div>
-          ) : (
-            filteredContacts.map((contact) => {
-              const displayName = getDisplayName(contact);
-              return (
-                <div
-                  key={contact.id}
-                  className={`group w-full p-4 flex items-center gap-3 hover:bg-sidebar-accent transition-colors cursor-pointer ${
-                    selectedChat === contact.contact_user_id ? "bg-sidebar-accent" : ""
-                  }`}
-                  onClick={() => onSelectChat(contact.contact_user_id, displayName)}
-                >
-                  {/* Avatar */}
-                  <div className="relative">
-                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-primary/50 to-accent/50 flex items-center justify-center text-sm font-medium text-foreground">
-                      {getInitials(displayName)}
+        {/* Tabs for Chats and Contacts */}
+        <Tabs defaultValue="chats" className="flex-1 flex flex-col overflow-hidden">
+          <TabsList className="mx-4 mt-2 grid w-auto grid-cols-2 bg-sidebar-accent">
+            <TabsTrigger value="chats" className="flex items-center gap-2">
+              <MessageCircle className="w-4 h-4" />
+              Chats
+            </TabsTrigger>
+            <TabsTrigger value="contacts" className="flex items-center gap-2">
+              <Users className="w-4 h-4" />
+              Contacts ({contacts.length})
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Chats Tab */}
+          <TabsContent value="chats" className="flex-1 overflow-y-auto m-0 mt-2">
+            {loading ? (
+              <div className="p-4 text-center text-muted-foreground">
+                Loading contacts...
+              </div>
+            ) : filteredContacts.length === 0 ? (
+              <div className="p-4 text-center text-muted-foreground">
+                {searchQuery ? "No contacts found" : "No contacts yet. Add someone to start chatting!"}
+              </div>
+            ) : (
+              filteredContacts.map((contact) => {
+                const displayName = getDisplayName(contact);
+                return (
+                  <div
+                    key={contact.id}
+                    className={`group w-full p-4 flex items-center gap-3 hover:bg-sidebar-accent transition-colors cursor-pointer ${
+                      selectedChat === contact.contact_user_id ? "bg-sidebar-accent" : ""
+                    }`}
+                    onClick={() => onSelectChat(contact.contact_user_id, displayName)}
+                  >
+                    {/* Avatar */}
+                    <div className="relative">
+                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-primary/50 to-accent/50 flex items-center justify-center text-sm font-medium text-foreground">
+                        {getInitials(displayName)}
+                      </div>
+                    </div>
+
+                    {/* Content */}
+                    <div className="flex-1 min-w-0 text-left">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-medium text-foreground truncate">{displayName}</span>
+                        <div className="flex items-center gap-1">
+                          {/* Call buttons - show on hover */}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCall(displayName, false);
+                            }}
+                            className="p-1.5 rounded-lg hover:bg-primary/20 transition-colors opacity-0 group-hover:opacity-100"
+                            title="Voice Call"
+                          >
+                            <Phone className="w-4 h-4 text-primary" />
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCall(displayName, true);
+                            }}
+                            className="p-1.5 rounded-lg hover:bg-primary/20 transition-colors opacity-0 group-hover:opacity-100"
+                            title="Video Call"
+                          >
+                            <Video className="w-4 h-4 text-primary" />
+                          </button>
+                          <span className="text-xs text-muted-foreground">
+                            {formatTime(contact.lastMessageTime)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm text-muted-foreground truncate">
+                          {contact.lastMessage || "No messages yet"}
+                        </p>
+                        {contact.unread > 0 && (
+                          <span className="ml-2 px-2 py-0.5 text-xs font-medium bg-primary text-primary-foreground rounded-full">
+                            {contact.unread}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
+                );
+              })
+            )}
+          </TabsContent>
 
-                  {/* Content */}
-                  <div className="flex-1 min-w-0 text-left">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="font-medium text-foreground truncate">{displayName}</span>
-                      <div className="flex items-center gap-1">
-                        {/* Call buttons - show on hover */}
+          {/* Contacts Tab */}
+          <TabsContent value="contacts" className="flex-1 overflow-y-auto m-0 mt-2">
+            {loading ? (
+              <div className="p-4 text-center text-muted-foreground">
+                Loading contacts...
+              </div>
+            ) : filteredContacts.length === 0 ? (
+              <div className="p-4 text-center text-muted-foreground flex flex-col items-center gap-3">
+                <Users className="w-12 h-12 text-muted-foreground/50" />
+                <p>{searchQuery ? "No contacts found" : "No contacts yet"}</p>
+                <p className="text-xs">Use the + button to add contacts</p>
+              </div>
+            ) : (
+              <div className="p-2">
+                <p className="px-2 py-1 text-xs text-muted-foreground uppercase tracking-wider">
+                  All Contacts ({filteredContacts.length})
+                </p>
+                {filteredContacts.map((contact) => {
+                  const displayName = getDisplayName(contact);
+                  return (
+                    <div
+                      key={contact.id}
+                      className="group p-3 flex items-center gap-3 hover:bg-sidebar-accent rounded-lg transition-colors cursor-pointer"
+                      onClick={() => onSelectChat(contact.contact_user_id, displayName)}
+                    >
+                      {/* Avatar */}
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary/50 to-accent/50 flex items-center justify-center text-sm font-medium text-foreground">
+                        {getInitials(displayName)}
+                      </div>
+
+                      {/* Name and Status */}
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-foreground truncate">{displayName}</p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {contact.profile?.status_message || "Available"}
+                        </p>
+                      </div>
+
+                      {/* Actions */}
+                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectChat(contact.contact_user_id, displayName);
+                          }}
+                          className="p-2 rounded-lg hover:bg-primary/20 transition-colors"
+                          title="Send Message"
+                        >
+                          <MessageCircle className="w-4 h-4 text-primary" />
+                        </button>
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
                             handleCall(displayName, false);
                           }}
-                          className="p-1.5 rounded-lg hover:bg-primary/20 transition-colors opacity-0 group-hover:opacity-100"
+                          className="p-2 rounded-lg hover:bg-primary/20 transition-colors"
                           title="Voice Call"
                         >
                           <Phone className="w-4 h-4 text-primary" />
@@ -306,32 +412,19 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings }: ChatSidebar
                             e.stopPropagation();
                             handleCall(displayName, true);
                           }}
-                          className="p-1.5 rounded-lg hover:bg-primary/20 transition-colors opacity-0 group-hover:opacity-100"
+                          className="p-2 rounded-lg hover:bg-primary/20 transition-colors"
                           title="Video Call"
                         >
                           <Video className="w-4 h-4 text-primary" />
                         </button>
-                        <span className="text-xs text-muted-foreground">
-                          {formatTime(contact.lastMessageTime)}
-                        </span>
                       </div>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm text-muted-foreground truncate">
-                        {contact.lastMessage || "No messages yet"}
-                      </p>
-                      {contact.unread > 0 && (
-                        <span className="ml-2 px-2 py-0.5 text-xs font-medium bg-primary text-primary-foreground rounded-full">
-                          {contact.unread}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
+                  );
+                })}
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
 
         {/* Footer */}
         <div className="p-4 border-t border-border">
