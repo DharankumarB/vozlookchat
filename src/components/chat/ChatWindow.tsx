@@ -23,6 +23,7 @@ interface Message {
   receiver_id: string;
   created_at: string;
   read_at: string | null;
+  status: string;
 }
 
 interface ChatWindowProps {
@@ -63,16 +64,29 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
 
     fetchMessages();
 
-    // Mark unread messages as read
+    // Mark unread messages as read and update status
     const markAsRead = async () => {
       await supabase
         .from("messages")
-        .update({ read_at: new Date().toISOString() })
+        .update({ 
+          read_at: new Date().toISOString(),
+          status: 'read'
+        })
         .eq("sender_id", chatId)
         .eq("receiver_id", user.id)
         .is("read_at", null);
     };
     markAsRead();
+
+    // Mark messages as delivered when opening chat
+    const markAsDelivered = async () => {
+      await supabase
+        .from("messages")
+        .update({ status: 'delivered' })
+        .eq("receiver_id", user.id)
+        .eq("status", 'sent');
+    };
+    markAsDelivered();
   }, [user, chatId]);
 
   // Subscribe to realtime messages
@@ -101,11 +115,14 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
               return [...prev, newMessage];
             });
 
-            // Mark as read if received
+            // Mark as read if received from the current chat partner
             if (newMessage.sender_id === chatId) {
               supabase
                 .from("messages")
-                .update({ read_at: new Date().toISOString() })
+                .update({ 
+                  read_at: new Date().toISOString(),
+                  status: 'read'
+                })
                 .eq("id", newMessage.id);
             }
           }
@@ -252,7 +269,9 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
                     {formatTime(msg.created_at)}
                   </span>
                   {msg.sender_id === user?.id && (
-                    msg.read_at ? (
+                    msg.status === 'read' ? (
+                      <CheckCheck className="w-4 h-4 text-blue-400" />
+                    ) : msg.status === 'delivered' ? (
                       <CheckCheck className="w-4 h-4 text-primary-foreground/70" />
                     ) : (
                       <Check className="w-4 h-4 text-primary-foreground/70" />
