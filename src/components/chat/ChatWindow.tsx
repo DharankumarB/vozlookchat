@@ -167,11 +167,6 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
 
     if (error) {
       console.error("Error sending message:", error);
-      // Check if it's a contact-related RLS error
-      if (error.code === '42501') {
-        // Show a user-friendly error - they need to add this person as a contact first
-        alert("You can only send messages to users in your contact list.");
-      }
     } else {
       setMessage("");
     }

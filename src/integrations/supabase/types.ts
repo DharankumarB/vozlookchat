@@ -14,27 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      blocked_contacts: {
-        Row: {
-          blocked_user_id: string
-          created_at: string
-          id: string
-          user_id: string
-        }
-        Insert: {
-          blocked_user_id: string
-          created_at?: string
-          id?: string
-          user_id: string
-        }
-        Update: {
-          blocked_user_id?: string
-          created_at?: string
-          id?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
       contacts: {
         Row: {
           contact_user_id: string
@@ -93,41 +72,29 @@ export type Database = {
         Row: {
           avatar_url: string | null
           created_at: string
-          email: string | null
           full_name: string | null
           id: string
-          is_online: boolean | null
-          last_seen: string | null
           status_message: string | null
           updated_at: string
           user_id: string
-          username: string | null
         }
         Insert: {
           avatar_url?: string | null
           created_at?: string
-          email?: string | null
           full_name?: string | null
           id?: string
-          is_online?: boolean | null
-          last_seen?: string | null
           status_message?: string | null
           updated_at?: string
           user_id: string
-          username?: string | null
         }
         Update: {
           avatar_url?: string | null
           created_at?: string
-          email?: string | null
           full_name?: string | null
           id?: string
-          is_online?: boolean | null
-          last_seen?: string | null
           status_message?: string | null
           updated_at?: string
           user_id?: string
-          username?: string | null
         }
         Relationships: []
       }
@@ -136,14 +103,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      is_blocked: {
-        Args: { _blocked_by: string; _user_id: string }
-        Returns: boolean
-      }
-      is_contact: {
-        Args: { _contact_id: string; _user_id: string }
-        Returns: boolean
-      }
+      [_ in never]: never
     }
     Enums: {
       [_ in never]: never
