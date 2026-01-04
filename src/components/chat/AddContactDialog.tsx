@@ -19,23 +19,19 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
   const { toast } = useToast();
 
   const handleAddContact = async () => {
-    if (!email || !user) return;
+    if (!email.trim() || !user) return;
 
     setIsLoading(true);
 
     try {
-      // Find user by email in profiles (we'd need to add email to profiles or search auth.users)
-      // For now, we'll search profiles by checking if user exists
-      const { data: profiles, error: searchError } = await supabase
-        .from('profiles')
-        .select('user_id, full_name')
-        .neq('user_id', user.id);
+      // Search for user by email using secure RPC function
+      const { data: searchResults, error: searchError } = await supabase
+        .rpc('search_user_by_email', { search_email: email.trim() });
 
       if (searchError) throw searchError;
 
-      // In a real app, you'd match by email. For demo, we'll show the first profile found
-      if (profiles && profiles.length > 0) {
-        const contactProfile = profiles[0];
+      if (searchResults && searchResults.length > 0) {
+        const contactProfile = searchResults[0];
         
         // Add contact (bidirectional - both users get each other as contacts)
         const { error: insertError } = await supabase

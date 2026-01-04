@@ -144,6 +144,14 @@ export type Database = {
         Args: { _contact_id: string; _user_id: string }
         Returns: boolean
       }
+      search_user_by_email: {
+        Args: { search_email: string }
+        Returns: {
+          full_name: string
+          user_id: string
+          username: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
