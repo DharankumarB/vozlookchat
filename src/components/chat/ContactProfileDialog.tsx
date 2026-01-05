@@ -1,8 +1,5 @@
 import { useState } from "react";
 import {
-  User,
-  Mail,
-  MessageCircle,
   Edit2,
   UserX,
   Ban,
@@ -38,7 +35,6 @@ interface ContactProfile {
     full_name: string | null;
     avatar_url: string | null;
     status_message: string | null;
-    email?: string | null;
     username?: string | null;
     is_online?: boolean;
     last_seen?: string | null;
@@ -218,18 +214,7 @@ const ContactProfileDialog = ({
               </div>
             </div>
 
-            {/* Contact Info */}
-            <div className="space-y-3">
-              {contact.profile?.email && (
-                <div className="flex items-center gap-3 p-3 rounded-lg bg-secondary/30">
-                  <Mail className="w-5 h-5 text-muted-foreground" />
-                  <div>
-                    <p className="text-xs text-muted-foreground">Email</p>
-                    <p className="text-sm text-foreground">{contact.profile.email}</p>
-                  </div>
-                </div>
-              )}
-            </div>
+            {/* Contact Info - Email intentionally not displayed for privacy */}
 
             {/* Actions */}
             <div className="space-y-2">
