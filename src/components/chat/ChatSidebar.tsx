@@ -19,7 +19,6 @@ interface Contact {
     full_name: string | null;
     avatar_url: string | null;
     status_message: string | null;
-    email?: string | null;
     username?: string | null;
     is_online?: boolean;
     last_seen?: string | null;
@@ -76,9 +75,10 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings }: ChatSidebar
       return;
     }
 
+    // Only select necessary fields - exclude email for privacy
     const { data: profilesData } = await supabase
       .from("profiles")
-      .select("*")
+      .select("user_id, full_name, avatar_url, status_message, username, is_online, last_seen")
       .in("user_id", contactUserIds);
 
     // Get last messages for each contact
@@ -109,7 +109,6 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings }: ChatSidebar
             full_name: profile.full_name,
             avatar_url: profile.avatar_url,
             status_message: profile.status_message,
-            email: profile.email,
             username: profile.username,
             is_online: profile.is_online,
             last_seen: profile.last_seen,
