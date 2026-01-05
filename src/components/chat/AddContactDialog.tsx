@@ -19,62 +19,73 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
   const { toast } = useToast();
 
   const handleAddContact = async () => {
-    if (!email.trim() || !user) return;
+    const searchTerm = email.trim();
+    if (!searchTerm || !user) return;
 
     setIsLoading(true);
 
     try {
-      // Search for user by email using secure RPC function
+      // Step 1: Search for user by email OR username using secure RPC function
       const { data: searchResults, error: searchError } = await supabase
-        .rpc('search_user_by_email', { search_email: email.trim() });
+        .rpc('search_user_by_email', { search_email: searchTerm });
 
       if (searchError) throw searchError;
 
-      if (searchResults && searchResults.length > 0) {
-        const contactProfile = searchResults[0];
-        
-        // Add contact (bidirectional - both users get each other as contacts)
-        const { error: insertError } = await supabase
-          .from('contacts')
-          .insert({
-            user_id: user.id,
-            contact_user_id: contactProfile.user_id,
-          });
-
-        if (insertError) {
-          if (insertError.code === '23505') {
-            toast({
-              title: "Already a contact",
-              description: "This user is already in your contacts",
-              variant: "destructive",
-            });
-          } else {
-            throw insertError;
-          }
-        } else {
-          // Also add reverse contact so the other user can chat back
-          await supabase
-            .from('contacts')
-            .insert({
-              user_id: contactProfile.user_id,
-              contact_user_id: user.id,
-            });
-          
-          toast({
-            title: "Contact added",
-            description: `${contactProfile.full_name || 'User'} has been added to your contacts`,
-          });
-          onContactAdded?.();
-          setOpen(false);
-          setEmail("");
-        }
-      } else {
+      // Step 2: If user does NOT exist, show "User not found"
+      if (!searchResults || searchResults.length === 0) {
         toast({
           title: "User not found",
-          description: "No user found with that email address",
+          description: "No user found with that email or username",
           variant: "destructive",
         });
+        return;
       }
+
+      const contactProfile = searchResults[0];
+
+      // Step 3: Check if user already exists in contacts
+      const { data: existingContact } = await supabase
+        .from('contacts')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('contact_user_id', contactProfile.user_id)
+        .maybeSingle();
+
+      // Step 4: If user already in contacts, show "User already in contact"
+      if (existingContact) {
+        toast({
+          title: "Already a contact",
+          description: "This user is already in your contacts",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Step 5: User exists and is NOT in contacts - add the contact
+      const { error: insertError } = await supabase
+        .from('contacts')
+        .insert({
+          user_id: user.id,
+          contact_user_id: contactProfile.user_id,
+        });
+
+      if (insertError) throw insertError;
+
+      // Also add reverse contact so the other user can chat back
+      await supabase
+        .from('contacts')
+        .insert({
+          user_id: contactProfile.user_id,
+          contact_user_id: user.id,
+        });
+
+      toast({
+        title: "Contact added",
+        description: `${contactProfile.full_name || 'User'} has been added to your contacts`,
+      });
+      onContactAdded?.();
+      setOpen(false);
+      setEmail("");
     } catch (error) {
       console.error('Error adding contact:', error);
       toast({
