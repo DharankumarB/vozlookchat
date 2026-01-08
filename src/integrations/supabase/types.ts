@@ -63,7 +63,11 @@ export type Database = {
         Row: {
           content: string
           created_at: string
+          deleted_for_receiver: boolean | null
+          deleted_for_sender: boolean | null
+          destruct_at: string | null
           id: string
+          is_destructed: boolean | null
           read_at: string | null
           receiver_id: string
           sender_id: string
@@ -72,7 +76,11 @@ export type Database = {
         Insert: {
           content: string
           created_at?: string
+          deleted_for_receiver?: boolean | null
+          deleted_for_sender?: boolean | null
+          destruct_at?: string | null
           id?: string
+          is_destructed?: boolean | null
           read_at?: string | null
           receiver_id: string
           sender_id: string
@@ -81,7 +89,11 @@ export type Database = {
         Update: {
           content?: string
           created_at?: string
+          deleted_for_receiver?: boolean | null
+          deleted_for_sender?: boolean | null
+          destruct_at?: string | null
           id?: string
+          is_destructed?: boolean | null
           read_at?: string | null
           receiver_id?: string
           sender_id?: string
