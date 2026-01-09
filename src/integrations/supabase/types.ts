@@ -67,6 +67,7 @@ export type Database = {
           deleted_for_sender: boolean | null
           destruct_at: string | null
           id: string
+          image_url: string | null
           is_destructed: boolean | null
           read_at: string | null
           receiver_id: string
@@ -80,6 +81,7 @@ export type Database = {
           deleted_for_sender?: boolean | null
           destruct_at?: string | null
           id?: string
+          image_url?: string | null
           is_destructed?: boolean | null
           read_at?: string | null
           receiver_id: string
@@ -93,6 +95,7 @@ export type Database = {
           deleted_for_sender?: boolean | null
           destruct_at?: string | null
           id?: string
+          image_url?: string | null
           is_destructed?: boolean | null
           read_at?: string | null
           receiver_id?: string
