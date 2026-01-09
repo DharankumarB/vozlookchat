@@ -3,15 +3,15 @@ import {
   Phone, 
   Video, 
   MoreVertical, 
-  Paperclip, 
   Smile, 
   Mic, 
   Send,
   Shield,
   Check,
   CheckCheck,
-  Clock,
-  Trash2
+  Image,
+  Download,
+  X
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,11 @@ interface Message {
   deleted_for_sender: boolean;
   deleted_for_receiver: boolean;
   is_destructed: boolean;
+  image_url: string | null;
 }
+
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
 
 interface ChatWindowProps {
   chatId: string;
@@ -46,8 +50,13 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
   const [destructTime, setDestructTime] = useState<DestructTime>(null);
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [viewingImage, setViewingImage] = useState<string | null>(null);
   const { user } = useAuth();
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -189,8 +198,73 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
     scrollToBottom();
   }, [messages]);
 
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      toast.error("Invalid image type. Only JPG, PNG, and WEBP are allowed.");
+      return;
+    }
+
+    // Validate file size
+    if (file.size > MAX_IMAGE_SIZE) {
+      toast.error("Image too large. Maximum size is 5MB.");
+      return;
+    }
+
+    setSelectedImage(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
+  const clearSelectedImage = () => {
+    setSelectedImage(null);
+    if (imagePreview) {
+      URL.revokeObjectURL(imagePreview);
+      setImagePreview(null);
+    }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const uploadImage = async (file: File): Promise<string | null> => {
+    if (!user) return null;
+
+    const fileExt = file.name.split('.').pop();
+    const fileName = `${user.id}/${Date.now()}.${fileExt}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('chat-images')
+      .upload(fileName, file);
+
+    if (uploadError) {
+      console.error("Upload error:", uploadError);
+      toast.error("Failed to upload image.");
+      return null;
+    }
+
+    const { data: publicUrl } = supabase.storage
+      .from('chat-images')
+      .getPublicUrl(fileName);
+
+    return publicUrl.publicUrl;
+  };
+
   const handleSend = async () => {
-    if (!message.trim() || !user) return;
+    if ((!message.trim() && !selectedImage) || !user) return;
+
+    setUploadingImage(!!selectedImage);
+
+    let imageUrl: string | null = null;
+    if (selectedImage) {
+      imageUrl = await uploadImage(selectedImage);
+      if (!imageUrl && selectedImage) {
+        setUploadingImage(false);
+        return; // Upload failed
+      }
+    }
 
     const destructAt = destructTime
       ? new Date(Date.now() + destructTime * 1000).toISOString()
@@ -199,19 +273,42 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
     const newMessage = {
       sender_id: user.id,
       receiver_id: chatId,
-      content: message.trim(),
+      content: message.trim() || (imageUrl ? '' : ''),
       destruct_at: destructAt,
+      image_url: imageUrl,
     };
 
     const { error } = await supabase.from("messages").insert(newMessage);
 
     if (error) {
       console.error("Error sending message:", error);
+      toast.error("Failed to send message.");
     } else {
       setMessage("");
+      clearSelectedImage();
       if (destructTime) {
         toast("🔒 Self-destruct enabled", { duration: 2000 });
       }
+    }
+    setUploadingImage(false);
+  };
+
+  const handleDownloadImage = async (imageUrl: string) => {
+    try {
+      const response = await fetch(imageUrl);
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `image-${Date.now()}.${blob.type.split('/')[1] || 'jpg'}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast("📥 Image downloaded", { duration: 2000 });
+    } catch (error) {
+      console.error("Download error:", error);
+      toast.error("Failed to download image.");
     }
   };
 
@@ -385,7 +482,26 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
                         : "glass rounded-bl-md"
                     }`}
                   >
-                    <p className="text-sm">{msg.content}</p>
+                    {msg.image_url && (
+                      <div className="mb-2 relative group">
+                        <img
+                          src={msg.image_url}
+                          alt="Shared image"
+                          className="rounded-lg max-w-full max-h-64 object-cover cursor-pointer hover:opacity-90 transition-opacity"
+                          onClick={() => setViewingImage(msg.image_url)}
+                        />
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDownloadImage(msg.image_url!);
+                          }}
+                          className="absolute bottom-2 right-2 p-2 bg-black/50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black/70"
+                        >
+                          <Download className="w-4 h-4 text-white" />
+                        </button>
+                      </div>
+                    )}
+                    {msg.content && <p className="text-sm">{msg.content}</p>}
                     <div className={`flex items-center gap-1 mt-1 ${
                       isSender ? "justify-end" : "justify-start"
                     }`}>
@@ -419,12 +535,70 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
         <div ref={messagesEndRef} />
       </div>
 
+      {/* Image Viewer Modal */}
+      {viewingImage && (
+        <div 
+          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
+          onClick={() => setViewingImage(null)}
+        >
+          <button
+            className="absolute top-4 right-4 p-2 bg-white/10 rounded-full hover:bg-white/20 transition-colors"
+            onClick={() => setViewingImage(null)}
+          >
+            <X className="w-6 h-6 text-white" />
+          </button>
+          <button
+            className="absolute top-4 left-4 p-2 bg-white/10 rounded-full hover:bg-white/20 transition-colors"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleDownloadImage(viewingImage);
+            }}
+          >
+            <Download className="w-6 h-6 text-white" />
+          </button>
+          <img
+            src={viewingImage}
+            alt="Full size image"
+            className="max-w-full max-h-full object-contain"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
+
       {/* Message Input */}
       <div className="p-4 border-t border-border glass">
+        {/* Image Preview */}
+        {imagePreview && (
+          <div className="mb-3 relative inline-block">
+            <img
+              src={imagePreview}
+              alt="Selected image"
+              className="max-h-32 rounded-lg border border-border"
+            />
+            <button
+              onClick={clearSelectedImage}
+              className="absolute -top-2 -right-2 p-1 bg-destructive text-destructive-foreground rounded-full hover:bg-destructive/90"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
         <div className="flex items-center gap-3">
           <SelfDestructTimer value={destructTime} onChange={setDestructTime} />
-          <Button variant="ghost" size="icon" className="shrink-0">
-            <Paperclip className="w-5 h-5" />
+          <input
+            type="file"
+            ref={fileInputRef}
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleImageSelect}
+            className="hidden"
+          />
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            className="shrink-0"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Image className="w-5 h-5" />
           </Button>
           <div className="flex-1 relative">
             <Input
@@ -448,7 +622,7 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
             size="icon" 
             className="shrink-0"
             onClick={handleSend}
-            disabled={!message.trim()}
+            disabled={(!message.trim() && !selectedImage) || uploadingImage}
           >
             <Send className="w-5 h-5" />
           </Button>
