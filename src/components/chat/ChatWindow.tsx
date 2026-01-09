@@ -20,6 +20,7 @@ import { useAuth } from "@/hooks/useAuth";
 import SelfDestructTimer, { DestructTime } from "./SelfDestructTimer";
 import MessageContextMenu from "./MessageContextMenu";
 import MessageCountdown from "./MessageCountdown";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { toast } from "sonner";
 
 interface Message {
@@ -35,6 +36,11 @@ interface Message {
   deleted_for_receiver: boolean;
   is_destructed: boolean;
   image_url: string | null;
+}
+
+interface UserProfile {
+  avatar_url: string | null;
+  full_name: string | null;
 }
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -54,6 +60,8 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [viewingImage, setViewingImage] = useState<string | null>(null);
+  const [myProfile, setMyProfile] = useState<UserProfile | null>(null);
+  const [contactProfile, setContactProfile] = useState<UserProfile | null>(null);
   const { user } = useAuth();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -73,6 +81,37 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
       return false;
     });
   }, [messages, user?.id]);
+
+  // Fetch profiles for both users
+  useEffect(() => {
+    if (!user || !chatId) return;
+
+    const fetchProfiles = async () => {
+      // Fetch my profile
+      const { data: myData } = await supabase
+        .from("profiles")
+        .select("avatar_url, full_name")
+        .eq("user_id", user.id)
+        .single();
+      
+      if (myData) {
+        setMyProfile(myData);
+      }
+
+      // Fetch contact's profile
+      const { data: contactData } = await supabase
+        .from("profiles")
+        .select("avatar_url, full_name")
+        .eq("user_id", chatId)
+        .single();
+      
+      if (contactData) {
+        setContactProfile(contactData);
+      }
+    };
+
+    fetchProfiles();
+  }, [user, chatId]);
 
   // Fetch messages between current user and selected contact
   useEffect(() => {
@@ -446,13 +485,23 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
           visibleMessages.map((msg) => {
             const deleted = isMessageDeleted(msg);
             const isSender = msg.sender_id === user?.id;
+            const profile = isSender ? myProfile : contactProfile;
+            const avatarName = isSender ? (myProfile?.full_name || "Me") : contactName;
 
             if (deleted) {
               return (
                 <div
                   key={msg.id}
-                  className={`flex ${isSender ? "justify-end" : "justify-start"}`}
+                  className={`flex items-end gap-2 ${isSender ? "justify-end" : "justify-start"}`}
                 >
+                  {!isSender && (
+                    <Avatar className="w-8 h-8 shrink-0">
+                      <AvatarImage src={profile?.avatar_url || undefined} alt={avatarName} />
+                      <AvatarFallback className="text-xs bg-gradient-to-br from-primary/50 to-accent/50">
+                        {getInitials(avatarName)}
+                      </AvatarFallback>
+                    </Avatar>
+                  )}
                   <div className="max-w-md px-4 py-3 rounded-2xl bg-muted/50 border border-border/50">
                     <p className="text-sm text-muted-foreground italic">
                       {getDeletePlaceholder(msg)}
@@ -461,6 +510,14 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
                       {formatTime(msg.created_at)}
                     </span>
                   </div>
+                  {isSender && (
+                    <Avatar className="w-8 h-8 shrink-0">
+                      <AvatarImage src={profile?.avatar_url || undefined} alt={avatarName} />
+                      <AvatarFallback className="text-xs bg-gradient-to-br from-primary/50 to-accent/50">
+                        {getInitials(avatarName)}
+                      </AvatarFallback>
+                    </Avatar>
+                  )}
                 </div>
               );
             }
@@ -473,8 +530,16 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
                 onDeleteForChat={() => handleDeleteForChat(msg)}
               >
                 <div
-                  className={`flex ${isSender ? "justify-end" : "justify-start"}`}
+                  className={`flex items-end gap-2 ${isSender ? "justify-end" : "justify-start"}`}
                 >
+                  {!isSender && (
+                    <Avatar className="w-8 h-8 shrink-0">
+                      <AvatarImage src={profile?.avatar_url || undefined} alt={avatarName} />
+                      <AvatarFallback className="text-xs bg-gradient-to-br from-primary/50 to-accent/50">
+                        {getInitials(avatarName)}
+                      </AvatarFallback>
+                    </Avatar>
+                  )}
                   <div
                     className={`max-w-md px-4 py-3 rounded-2xl cursor-context-menu ${
                       isSender
@@ -527,6 +592,14 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
                       />
                     )}
                   </div>
+                  {isSender && (
+                    <Avatar className="w-8 h-8 shrink-0">
+                      <AvatarImage src={profile?.avatar_url || undefined} alt={avatarName} />
+                      <AvatarFallback className="text-xs bg-gradient-to-br from-primary/50 to-accent/50">
+                        {getInitials(avatarName)}
+                      </AvatarFallback>
+                    </Avatar>
+                  )}
                 </div>
               </MessageContextMenu>
             );
