@@ -13,10 +13,10 @@ const EmptyChat = () => {
         </div>
 
         <h2 className="text-2xl font-bold text-foreground mb-3">
-          Select a conversation
+          Welcome to VOZLOOK 👋
         </h2>
         <p className="text-muted-foreground mb-8">
-          Choose a chat from the sidebar or start a new secure conversation.
+          Select a chat from the sidebar to continue, or start a new secure conversation.
         </p>
 
         {/* Features */}
