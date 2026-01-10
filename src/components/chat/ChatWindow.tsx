@@ -11,7 +11,8 @@ import {
   CheckCheck,
   Image,
   Download,
-  X
+  X,
+  ArrowLeft
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -51,9 +52,10 @@ const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
 interface ChatWindowProps {
   chatId: string;
   contactName?: string;
+  onBack?: () => void;
 }
 
-const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
+const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps) => {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
@@ -439,29 +441,39 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
 
   return (
     <div className="flex-1 flex flex-col h-full bg-background">
-      {/* Chat Header */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-border glass">
-        <div className="flex items-center gap-4">
+      <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-border glass">
+        <div className="flex items-center gap-3 sm:gap-4">
+          {/* Back button - only shown on mobile */}
+          {onBack && (
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              onClick={onBack}
+              className="shrink-0"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+          )}
           <div className="relative">
-            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-primary/50 to-accent/50 flex items-center justify-center text-sm font-medium">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-br from-primary/50 to-accent/50 flex items-center justify-center text-sm font-medium">
               {getInitials(contactName)}
             </div>
-            <div className="absolute bottom-0 right-0 w-3 h-3 bg-online rounded-full border-2 border-background" />
+            <div className="absolute bottom-0 right-0 w-2.5 h-2.5 sm:w-3 sm:h-3 bg-online rounded-full border-2 border-background" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="font-semibold text-foreground">{contactName}</h2>
-              <Shield className="w-4 h-4 text-primary" />
+              <h2 className="font-semibold text-foreground text-sm sm:text-base truncate max-w-[120px] sm:max-w-none">{contactName}</h2>
+              <Shield className="w-4 h-4 text-primary shrink-0" />
             </div>
             <p className="text-xs text-muted-foreground">Online • Encrypted</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon">
+        <div className="flex items-center gap-1 sm:gap-2">
+          <Button variant="ghost" size="icon" className="hidden sm:flex">
             <Phone className="w-5 h-5" />
           </Button>
-          <Button variant="ghost" size="icon">
+          <Button variant="ghost" size="icon" className="hidden sm:flex">
             <Video className="w-5 h-5" />
           </Button>
           <Button variant="ghost" size="icon">
@@ -655,7 +667,7 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
       )}
 
       {/* Message Input */}
-      <div className="p-4 border-t border-border glass">
+      <div className="p-3 sm:p-4 border-t border-border glass">
         {/* Image Preview */}
         {imagePreview && (
           <div className="mb-3 relative inline-block">
@@ -672,7 +684,7 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
             </button>
           </div>
         )}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           <SelfDestructTimer value={destructTime} onChange={setDestructTime} />
           <input
             type="file"
@@ -684,7 +696,7 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
           <Button 
             variant="ghost" 
             size="icon" 
-            className="shrink-0"
+            className="shrink-0 h-9 w-9 sm:h-10 sm:w-10"
             onClick={() => fileInputRef.current?.click()}
           >
             <Image className="w-5 h-5" />
@@ -703,13 +715,13 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
               }}
               onKeyDown={handleKeyPress}
               onBlur={sendStopTyping}
-              className="pr-20"
+              className="pr-16 sm:pr-20 h-10 sm:h-11"
             />
-            <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-              <button className="p-1.5 hover:bg-secondary rounded-md transition-colors">
+            <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-0.5 sm:gap-1">
+              <button className="p-1 sm:p-1.5 hover:bg-secondary rounded-md transition-colors hidden sm:block">
                 <Smile className="w-5 h-5 text-muted-foreground" />
               </button>
-              <button className="p-1.5 hover:bg-secondary rounded-md transition-colors">
+              <button className="p-1 sm:p-1.5 hover:bg-secondary rounded-md transition-colors">
                 <Mic className="w-5 h-5 text-muted-foreground" />
               </button>
             </div>
@@ -717,7 +729,7 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
           <Button 
             variant="hero" 
             size="icon" 
-            className="shrink-0"
+            className="shrink-0 h-9 w-9 sm:h-10 sm:w-10"
             onClick={handleSend}
             disabled={(!message.trim() && !selectedImage) || uploadingImage}
           >
