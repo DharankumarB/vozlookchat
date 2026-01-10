@@ -252,13 +252,13 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
 
     // Validate file type
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      toast.error("Invalid image type. Only JPG, PNG, and WEBP are allowed.");
+      toast.error("Please choose a JPG, PNG, or WEBP image.");
       return;
     }
 
     // Validate file size
     if (file.size > MAX_IMAGE_SIZE) {
-      toast.error("Image too large. Maximum size is 5MB.");
+      toast.error("This image is too large. Please choose one under 5MB.");
       return;
     }
 
@@ -289,7 +289,7 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
 
     if (uploadError) {
       console.error("Upload error:", uploadError);
-      toast.error("Failed to upload image.");
+      toast.error("Image upload failed. Please try again.");
       return null;
     }
 
@@ -330,7 +330,7 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
 
     if (error) {
       console.error("Error sending message:", error);
-      toast.error("Failed to send message.");
+      toast.error("Message not sent. Please try again.");
     } else {
       setMessage("");
       clearSelectedImage();
@@ -356,7 +356,7 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
       toast("📥 Image downloaded", { duration: 2000 });
     } catch (error) {
       console.error("Download error:", error);
-      toast.error("Failed to download image.");
+      toast.error("Couldn't download image. Please try again.");
     }
   };
 
@@ -497,8 +497,9 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
             <span className="text-muted-foreground">Loading messages...</span>
           </div>
         ) : visibleMessages.length === 0 ? (
-          <div className="flex justify-center">
-            <span className="text-muted-foreground">No messages yet. Say hello!</span>
+          <div className="flex flex-col items-center justify-center py-8">
+            <span className="text-muted-foreground">No messages yet ✉️</span>
+            <span className="text-sm text-muted-foreground/70 mt-1">Send your first message to start the conversation.</span>
           </div>
         ) : (
           visibleMessages.map((msg) => {

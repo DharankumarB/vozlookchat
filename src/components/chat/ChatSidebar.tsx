@@ -387,15 +387,24 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings, isMobile }: C
 
         {/* Contact List */}
         <div className="flex-1 overflow-y-auto">
-          {loading ? (
-            <div className="p-4 text-center text-muted-foreground">
-              Loading...
+        {loading ? (
+            <div className="p-6 text-center text-muted-foreground">
+              <p>Loading your conversations...</p>
             </div>
           ) : activeTab === "chats" ? (
             // Chats Tab
             chatsWithMessages.length === 0 ? (
-              <div className="p-4 text-center text-muted-foreground">
-                {searchQuery ? "No conversations found" : "No conversations yet. Start chatting with a contact!"}
+              <div className="p-6 text-center">
+                <p className="text-muted-foreground">
+                  {searchQuery 
+                    ? "No conversations match your search." 
+                    : "No chats yet 💬"}
+                </p>
+                {!searchQuery && (
+                  <p className="text-sm text-muted-foreground/70 mt-2">
+                    Start a secure conversation by selecting a contact.
+                  </p>
+                )}
               </div>
             ) : (
               chatsWithMessages.map((contact) => renderContactItem(contact, true))
@@ -403,8 +412,17 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings, isMobile }: C
           ) : (
             // Contacts Tab
             allContacts.length === 0 ? (
-              <div className="p-4 text-center text-muted-foreground">
-                {searchQuery ? "No contacts found" : "No contacts yet. Add someone to start chatting!"}
+              <div className="p-6 text-center">
+                <p className="text-muted-foreground">
+                  {searchQuery 
+                    ? "No contacts match your search." 
+                    : "No contacts yet 🔐"}
+                </p>
+                {!searchQuery && (
+                  <p className="text-sm text-muted-foreground/70 mt-2">
+                    Add a contact to start chatting securely.
+                  </p>
+                )}
               </div>
             ) : (
               allContacts.map((contact) => renderContactItem(contact, false))

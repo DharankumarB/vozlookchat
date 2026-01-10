@@ -35,7 +35,7 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
       if (!searchResults || searchResults.length === 0) {
         toast({
           title: "User not found",
-          description: "No user found with that email or username",
+          description: "We couldn't find anyone with that email or username. Please check and try again.",
           variant: "destructive",
         });
         return;
@@ -54,8 +54,8 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
       // Step 4: If user already in contacts, show "User already in contact"
       if (existingContact) {
         toast({
-          title: "Already a contact",
-          description: "This user is already in your contacts",
+          title: "Already added",
+          description: "This person is already in your contacts. You can find them in your contact list.",
           variant: "destructive",
         });
         return;
@@ -89,8 +89,8 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
     } catch (error) {
       console.error('Error adding contact:', error);
       toast({
-        title: "Error",
-        description: "Failed to add contact. Please try again.",
+        title: "Something went wrong",
+        description: "Couldn't add contact right now. Please try again.",
         variant: "destructive",
       });
     } finally {
