@@ -20,8 +20,10 @@ import { useAuth } from "@/hooks/useAuth";
 import SelfDestructTimer, { DestructTime } from "./SelfDestructTimer";
 import MessageContextMenu from "./MessageContextMenu";
 import MessageCountdown from "./MessageCountdown";
+import TypingIndicator from "./TypingIndicator";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { toast } from "sonner";
+import { useTypingIndicator } from "@/hooks/useTypingIndicator";
 
 interface Message {
   id: string;
@@ -65,6 +67,11 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
   const { user } = useAuth();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const { isOtherUserTyping, sendTyping, sendStopTyping } = useTypingIndicator({
+    chatId,
+    userId: user?.id,
+  });
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -605,6 +612,15 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
             );
           })
         )}
+        
+        {/* Typing Indicator */}
+        {isOtherUserTyping && (
+          <TypingIndicator
+            avatarUrl={contactProfile?.avatar_url}
+            name={contactName}
+          />
+        )}
+        
         <div ref={messagesEndRef} />
       </div>
 
@@ -677,8 +693,16 @@ const ChatWindow = ({ chatId, contactName = "Contact" }: ChatWindowProps) => {
             <Input
               placeholder="Type a message..."
               value={message}
-              onChange={(e) => setMessage(e.target.value)}
+              onChange={(e) => {
+                setMessage(e.target.value);
+                if (e.target.value.trim()) {
+                  sendTyping();
+                } else {
+                  sendStopTyping();
+                }
+              }}
               onKeyDown={handleKeyPress}
+              onBlur={sendStopTyping}
               className="pr-20"
             />
             <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
