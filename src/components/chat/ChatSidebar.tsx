@@ -32,9 +32,10 @@ interface ChatSidebarProps {
   selectedChat: string | null;
   onSelectChat: (id: string, name: string) => void;
   onOpenSettings: () => void;
+  isMobile?: boolean;
 }
 
-const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings }: ChatSidebarProps) => {
+const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings, isMobile }: ChatSidebarProps) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<"chats" | "contacts">("chats");
   const [callOpen, setCallOpen] = useState(false);
@@ -328,7 +329,7 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings }: ChatSidebar
 
   return (
     <>
-      <div className="w-80 border-r border-border flex flex-col bg-sidebar h-full">
+      <div className={`${isMobile ? 'w-full' : 'w-80'} border-r border-border flex flex-col bg-sidebar h-full`}>
         {/* Header */}
         <div className="p-4 border-b border-border">
           <div className="flex items-center justify-between mb-4">

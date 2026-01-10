@@ -5,19 +5,29 @@ import ChatWindow from "@/components/chat/ChatWindow";
 import EmptyChat from "@/components/chat/EmptyChat";
 import SettingsPanel from "@/components/chat/SettingsPanel";
 import { useAuth } from "@/hooks/useAuth";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 const Chat = () => {
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
   const [selectedChatName, setSelectedChatName] = useState<string>("");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [showSidebar, setShowSidebar] = useState(true);
   const { user, loading } = useAuth();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     if (!loading && !user) {
       navigate("/login");
     }
   }, [user, loading, navigate]);
+
+  // On mobile/tablet, when a chat is selected, hide sidebar
+  useEffect(() => {
+    if (isMobile && selectedChat) {
+      setShowSidebar(false);
+    }
+  }, [isMobile, selectedChat]);
 
   if (loading) {
     return (
@@ -34,20 +44,43 @@ const Chat = () => {
   const handleSelectChat = (id: string, name: string) => {
     setSelectedChat(id);
     setSelectedChatName(name);
+    if (isMobile) {
+      setShowSidebar(false);
+    }
+  };
+
+  const handleBackToSidebar = () => {
+    setShowSidebar(true);
+    if (isMobile) {
+      setSelectedChat(null);
+    }
   };
 
   return (
     <div className="h-screen flex bg-background overflow-hidden">
-      <ChatSidebar
-        selectedChat={selectedChat}
-        onSelectChat={handleSelectChat}
-        onOpenSettings={() => setSettingsOpen(true)}
-      />
+      {/* Sidebar - hidden on mobile when chat is open */}
+      {(!isMobile || showSidebar) && (
+        <ChatSidebar
+          selectedChat={selectedChat}
+          onSelectChat={handleSelectChat}
+          onOpenSettings={() => setSettingsOpen(true)}
+          isMobile={isMobile}
+        />
+      )}
       
-      {selectedChat ? (
-        <ChatWindow chatId={selectedChat} contactName={selectedChatName} />
-      ) : (
-        <EmptyChat />
+      {/* Chat Window - full width on mobile */}
+      {(!isMobile || !showSidebar) && (
+        <>
+          {selectedChat ? (
+            <ChatWindow 
+              chatId={selectedChat} 
+              contactName={selectedChatName}
+              onBack={isMobile ? handleBackToSidebar : undefined}
+            />
+          ) : (
+            <EmptyChat />
+          )}
+        </>
       )}
 
       <SettingsPanel 
