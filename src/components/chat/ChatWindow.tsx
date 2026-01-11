@@ -92,35 +92,58 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
   }, [messages, user?.id]);
 
   // Fetch profiles for both users
+  const fetchProfiles = useCallback(async () => {
+    if (!user || !chatId) return;
+
+    // Fetch my profile
+    const { data: myData } = await supabase
+      .from("profiles")
+      .select("avatar_url, full_name")
+      .eq("user_id", user.id)
+      .single();
+    
+    if (myData) {
+      setMyProfile(myData);
+    }
+
+    // Fetch contact's profile
+    const { data: contactData } = await supabase
+      .from("profiles")
+      .select("avatar_url, full_name")
+      .eq("user_id", chatId)
+      .single();
+    
+    if (contactData) {
+      setContactProfile(contactData);
+    }
+  }, [user, chatId]);
+
   useEffect(() => {
     if (!user || !chatId) return;
 
-    const fetchProfiles = async () => {
-      // Fetch my profile
-      const { data: myData } = await supabase
-        .from("profiles")
-        .select("avatar_url, full_name")
-        .eq("user_id", user.id)
-        .single();
-      
-      if (myData) {
-        setMyProfile(myData);
-      }
-
-      // Fetch contact's profile
-      const { data: contactData } = await supabase
-        .from("profiles")
-        .select("avatar_url, full_name")
-        .eq("user_id", chatId)
-        .single();
-      
-      if (contactData) {
-        setContactProfile(contactData);
-      }
-    };
-
     fetchProfiles();
-  }, [user, chatId]);
+
+    // Subscribe to profile updates for real-time avatar changes
+    const profileChannel = supabase
+      .channel(`profiles-${chatId}-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "profiles",
+          filter: `user_id=in.(${user.id},${chatId})`,
+        },
+        () => {
+          fetchProfiles();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(profileChannel);
+    };
+  }, [user, chatId, fetchProfiles]);
 
   // Fetch messages between current user and selected contact
   useEffect(() => {
@@ -482,9 +505,17 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
             </Button>
           )}
           <div className="relative">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-br from-primary/50 to-accent/50 flex items-center justify-center text-sm font-medium">
-              {getInitials(contactName)}
-            </div>
+            {contactProfile?.avatar_url ? (
+              <img
+                src={contactProfile.avatar_url}
+                alt={contactName}
+                className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover"
+              />
+            ) : (
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-br from-primary/50 to-accent/50 flex items-center justify-center text-sm font-medium">
+                {getInitials(contactName)}
+              </div>
+            )}
             <div className="absolute bottom-0 right-0 w-2.5 h-2.5 sm:w-3 sm:h-3 bg-online rounded-full border-2 border-background" />
           </div>
           <div>

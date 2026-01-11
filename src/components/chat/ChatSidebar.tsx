@@ -163,9 +163,26 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings, isMobile }: C
       )
       .subscribe();
 
+    // Subscribe to profile updates for real-time avatar changes
+    const profilesChannel = supabase
+      .channel("sidebar-profiles")
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "profiles",
+        },
+        () => {
+          fetchContacts(); // Refetch to update avatars
+        }
+      )
+      .subscribe();
+
     return () => {
       supabase.removeChannel(messagesChannel);
       supabase.removeChannel(contactsChannel);
+      supabase.removeChannel(profilesChannel);
     };
   }, [user, fetchContacts]);
 
