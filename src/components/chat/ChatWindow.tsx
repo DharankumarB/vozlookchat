@@ -246,36 +246,63 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
     scrollToBottom();
   }, [messages]);
 
-  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleImageSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    
+    const file = files[0];
     if (!file) return;
 
     // Validate file type
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
       toast.error("Please choose a JPG, PNG, or WEBP image.");
+      // Reset input for mobile compatibility
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
       return;
     }
 
     // Validate file size
     if (file.size > MAX_IMAGE_SIZE) {
       toast.error("This image is too large. Please choose one under 5MB.");
+      // Reset input for mobile compatibility
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
       return;
     }
 
-    setSelectedImage(file);
-    setImagePreview(URL.createObjectURL(file));
-  };
+    // Create a blob URL for preview - mobile safe approach
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const result = event.target?.result as string;
+      if (result) {
+        // Clean up previous preview URL if exists
+        if (imagePreview) {
+          URL.revokeObjectURL(imagePreview);
+        }
+        setImagePreview(result);
+        setSelectedImage(file);
+      }
+    };
+    reader.onerror = () => {
+      toast.error("Couldn't read the image. Please try again.");
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    };
+    reader.readAsDataURL(file);
+  }, [imagePreview]);
 
-  const clearSelectedImage = () => {
+  const clearSelectedImage = useCallback(() => {
     setSelectedImage(null);
-    if (imagePreview) {
-      URL.revokeObjectURL(imagePreview);
-      setImagePreview(null);
-    }
+    setImagePreview(null);
+    // Reset file input - important for mobile to allow re-selecting same file
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
-  };
+  }, []);
 
   const uploadImage = async (file: File): Promise<string | null> => {
     if (!user) return null;
@@ -690,9 +717,11 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
           <input
             type="file"
             ref={fileInputRef}
-            accept="image/jpeg,image/png,image/webp"
+            accept="image/jpeg,image/png,image/webp,image/*"
+            capture={false}
             onChange={handleImageSelect}
             className="hidden"
+            aria-label="Select image"
           />
           <Button 
             variant="ghost" 
