@@ -61,9 +61,7 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
         return;
       }
 
-      // Step 5: User exists and is NOT in contacts - add the contact (one-way only)
-      // Note: The other user must explicitly add this user back to enable two-way messaging
-      // This ensures consent-based contact relationships
+      // Step 5: User exists and is NOT in contacts - add the contact
       const { error: insertError } = await supabase
         .from('contacts')
         .insert({
@@ -73,9 +71,17 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
 
       if (insertError) throw insertError;
 
+      // Also add reverse contact so the other user can chat back
+      await supabase
+        .from('contacts')
+        .insert({
+          user_id: contactProfile.user_id,
+          contact_user_id: user.id,
+        });
+
       toast({
         title: "Contact added",
-        description: `${contactProfile.full_name || 'User'} has been added to your contacts. They will need to add you back to chat.`,
+        description: `${contactProfile.full_name || 'User'} has been added to your contacts`,
       });
       onContactAdded?.();
       setOpen(false);
