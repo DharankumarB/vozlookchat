@@ -237,7 +237,7 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
     if (user && open) {
       supabase
         .from('profiles')
-        .select('avatar_url, full_name')
+        .select('avatar_url, full_name, show_online_status, show_last_seen')
         .eq('user_id', user.id)
         .single()
         .then(({ data }) => {
@@ -246,6 +246,13 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
           }
           if (data?.full_name) {
             setFullName(data.full_name);
+          }
+          // Load privacy settings
+          if (data?.show_online_status !== undefined) {
+            setOnlineStatus(data.show_online_status);
+          }
+          if (data?.show_last_seen !== undefined) {
+            setLastSeen(data.show_last_seen);
           }
         });
     }
@@ -430,7 +437,18 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
                     <p className="text-xs text-muted-foreground">Show when you're online</p>
                   </div>
                 </div>
-                <Switch checked={onlineStatus} onCheckedChange={setOnlineStatus} />
+                <Switch 
+                  checked={onlineStatus} 
+                  onCheckedChange={async (checked) => {
+                    setOnlineStatus(checked);
+                    if (user) {
+                      await supabase
+                        .from('profiles')
+                        .update({ show_online_status: checked })
+                        .eq('user_id', user.id);
+                    }
+                  }} 
+                />
               </div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -440,7 +458,18 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
                     <p className="text-xs text-muted-foreground">Show your last activity time</p>
                   </div>
                 </div>
-                <Switch checked={lastSeen} onCheckedChange={setLastSeen} />
+                <Switch 
+                  checked={lastSeen} 
+                  onCheckedChange={async (checked) => {
+                    setLastSeen(checked);
+                    if (user) {
+                      await supabase
+                        .from('profiles')
+                        .update({ show_last_seen: checked })
+                        .eq('user_id', user.id);
+                    }
+                  }} 
+                />
               </div>
             </div>
           </div>

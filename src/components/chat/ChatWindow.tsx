@@ -25,6 +25,7 @@ import TypingIndicator from "./TypingIndicator";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { toast } from "sonner";
 import { useTypingIndicator } from "@/hooks/useTypingIndicator";
+import { formatLastSeen } from "@/hooks/usePresence";
 
 interface Message {
   id: string;
@@ -44,6 +45,10 @@ interface Message {
 interface UserProfile {
   avatar_url: string | null;
   full_name: string | null;
+  is_online?: boolean;
+  last_seen?: string | null;
+  show_online_status?: boolean;
+  show_last_seen?: boolean;
 }
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -106,10 +111,10 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
       setMyProfile(myData);
     }
 
-    // Fetch contact's profile
+    // Fetch contact's profile with presence info
     const { data: contactData } = await supabase
       .from("profiles")
-      .select("avatar_url, full_name")
+      .select("avatar_url, full_name, is_online, last_seen, show_online_status, show_last_seen")
       .eq("user_id", chatId)
       .single();
     
@@ -516,14 +521,25 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
                 {getInitials(contactName)}
               </div>
             )}
-            <div className="absolute bottom-0 right-0 w-2.5 h-2.5 sm:w-3 sm:h-3 bg-online rounded-full border-2 border-background" />
+            {/* Online indicator - only show if contact allows it */}
+            {contactProfile?.show_online_status !== false && contactProfile?.is_online && (
+              <div className="absolute bottom-0 right-0 w-2.5 h-2.5 sm:w-3 sm:h-3 bg-green-500 rounded-full border-2 border-background" />
+            )}
           </div>
           <div>
             <div className="flex items-center gap-2">
               <h2 className="font-semibold text-foreground text-sm sm:text-base truncate max-w-[120px] sm:max-w-none">{contactName}</h2>
               <Shield className="w-4 h-4 text-primary shrink-0" />
             </div>
-            <p className="text-xs text-muted-foreground">Online • Encrypted</p>
+            <p className="text-xs text-muted-foreground">
+              {/* Show presence status based on privacy settings */}
+              {contactProfile?.show_online_status !== false && contactProfile?.is_online
+                ? 'Online'
+                : contactProfile?.show_last_seen !== false && contactProfile?.last_seen
+                  ? formatLastSeen(contactProfile.last_seen)
+                  : 'Offline'
+              } • Encrypted
+            </p>
           </div>
         </div>
 
