@@ -112,6 +112,8 @@ export type Database = {
           id: string
           is_online: boolean | null
           last_seen: string | null
+          show_last_seen: boolean | null
+          show_online_status: boolean | null
           status_message: string | null
           updated_at: string
           user_id: string
@@ -124,6 +126,8 @@ export type Database = {
           id?: string
           is_online?: boolean | null
           last_seen?: string | null
+          show_last_seen?: boolean | null
+          show_online_status?: boolean | null
           status_message?: string | null
           updated_at?: string
           user_id: string
@@ -136,6 +140,8 @@ export type Database = {
           id?: string
           is_online?: boolean | null
           last_seen?: string | null
+          show_last_seen?: boolean | null
+          show_online_status?: boolean | null
           status_message?: string | null
           updated_at?: string
           user_id?: string
