@@ -22,8 +22,6 @@ interface Contact {
     username?: string | null;
     is_online?: boolean;
     last_seen?: string | null;
-    show_online_status?: boolean;
-    show_last_seen?: boolean;
   };
   lastMessage?: string;
   lastMessageTime?: string;
@@ -81,7 +79,7 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings, isMobile }: C
     // Only select necessary fields - exclude email for privacy
     const { data: profilesData } = await supabase
       .from("profiles")
-      .select("user_id, full_name, avatar_url, status_message, username, is_online, last_seen, show_online_status, show_last_seen")
+      .select("user_id, full_name, avatar_url, status_message, username, is_online, last_seen")
       .in("user_id", contactUserIds);
 
     // Get last messages for each contact
@@ -115,8 +113,6 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings, isMobile }: C
             username: profile.username,
             is_online: profile.is_online,
             last_seen: profile.last_seen,
-            show_online_status: profile.show_online_status,
-            show_last_seen: profile.show_last_seen,
           } : undefined,
           lastMessage: lastMessageData?.content,
           lastMessageTime: lastMessageData?.created_at,
@@ -167,26 +163,9 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings, isMobile }: C
       )
       .subscribe();
 
-    // Subscribe to profile updates for real-time avatar changes
-    const profilesChannel = supabase
-      .channel("sidebar-profiles")
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "profiles",
-        },
-        () => {
-          fetchContacts(); // Refetch to update avatars
-        }
-      )
-      .subscribe();
-
     return () => {
       supabase.removeChannel(messagesChannel);
       supabase.removeChannel(contactsChannel);
-      supabase.removeChannel(profilesChannel);
     };
   }, [user, fetchContacts]);
 
@@ -285,8 +264,7 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings, isMobile }: C
               {getInitials(displayName)}
             </div>
           )}
-          {/* Online indicator - only show if contact allows it */}
-          {contact.profile?.show_online_status !== false && contact.profile?.is_online && (
+          {contact.profile?.is_online && (
             <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-sidebar" />
           )}
         </div>
