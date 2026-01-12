@@ -108,11 +108,12 @@ export type Database = {
         Row: {
           avatar_url: string | null
           created_at: string
-          email: string | null
           full_name: string | null
           id: string
           is_online: boolean | null
           last_seen: string | null
+          show_last_seen: boolean | null
+          show_online_status: boolean | null
           status_message: string | null
           updated_at: string
           user_id: string
@@ -121,11 +122,12 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           created_at?: string
-          email?: string | null
           full_name?: string | null
           id?: string
           is_online?: boolean | null
           last_seen?: string | null
+          show_last_seen?: boolean | null
+          show_online_status?: boolean | null
           status_message?: string | null
           updated_at?: string
           user_id: string
@@ -134,11 +136,12 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           created_at?: string
-          email?: string | null
           full_name?: string | null
           id?: string
           is_online?: boolean | null
           last_seen?: string | null
+          show_last_seen?: boolean | null
+          show_online_status?: boolean | null
           status_message?: string | null
           updated_at?: string
           user_id?: string

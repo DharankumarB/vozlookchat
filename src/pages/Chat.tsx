@@ -6,6 +6,7 @@ import EmptyChat from "@/components/chat/EmptyChat";
 import SettingsPanel from "@/components/chat/SettingsPanel";
 import { useAuth } from "@/hooks/useAuth";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { usePresence } from "@/hooks/usePresence";
 
 const Chat = () => {
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
@@ -15,6 +16,9 @@ const Chat = () => {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
+  
+  // Track user presence (online/offline status)
+  usePresence({ userId: user?.id });
 
   useEffect(() => {
     if (!loading && !user) {

@@ -25,6 +25,7 @@ import TypingIndicator from "./TypingIndicator";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { toast } from "sonner";
 import { useTypingIndicator } from "@/hooks/useTypingIndicator";
+import { formatLastSeen } from "@/hooks/usePresence";
 
 interface Message {
   id: string;
@@ -44,9 +45,20 @@ interface Message {
 interface UserProfile {
   avatar_url: string | null;
   full_name: string | null;
+  is_online?: boolean;
+  last_seen?: string | null;
+  show_online_status?: boolean;
+  show_last_seen?: boolean;
 }
 
-const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const ALLOWED_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  // iOS Photos can return HEIC/HEIF; we still allow upload for reliability.
+  "image/heic",
+  "image/heif",
+];
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
 
 interface ChatWindowProps {
@@ -62,6 +74,7 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
   const [destructTime, setDestructTime] = useState<DestructTime>(null);
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [isImageReady, setIsImageReady] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [viewingImage, setViewingImage] = useState<string | null>(null);
   const [myProfile, setMyProfile] = useState<UserProfile | null>(null);
@@ -92,35 +105,58 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
   }, [messages, user?.id]);
 
   // Fetch profiles for both users
+  const fetchProfiles = useCallback(async () => {
+    if (!user || !chatId) return;
+
+    // Fetch my profile
+    const { data: myData } = await supabase
+      .from("profiles")
+      .select("avatar_url, full_name")
+      .eq("user_id", user.id)
+      .single();
+    
+    if (myData) {
+      setMyProfile(myData);
+    }
+
+    // Fetch contact's profile with presence info
+    const { data: contactData } = await supabase
+      .from("profiles")
+      .select("avatar_url, full_name, is_online, last_seen, show_online_status, show_last_seen")
+      .eq("user_id", chatId)
+      .single();
+    
+    if (contactData) {
+      setContactProfile(contactData);
+    }
+  }, [user, chatId]);
+
   useEffect(() => {
     if (!user || !chatId) return;
 
-    const fetchProfiles = async () => {
-      // Fetch my profile
-      const { data: myData } = await supabase
-        .from("profiles")
-        .select("avatar_url, full_name")
-        .eq("user_id", user.id)
-        .single();
-      
-      if (myData) {
-        setMyProfile(myData);
-      }
-
-      // Fetch contact's profile
-      const { data: contactData } = await supabase
-        .from("profiles")
-        .select("avatar_url, full_name")
-        .eq("user_id", chatId)
-        .single();
-      
-      if (contactData) {
-        setContactProfile(contactData);
-      }
-    };
-
     fetchProfiles();
-  }, [user, chatId]);
+
+    // Subscribe to profile updates for real-time avatar changes
+    const profileChannel = supabase
+      .channel(`profiles-${chatId}-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "profiles",
+          filter: `user_id=in.(${user.id},${chatId})`,
+        },
+        () => {
+          fetchProfiles();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(profileChannel);
+    };
+  }, [user, chatId, fetchProfiles]);
 
   // Fetch messages between current user and selected contact
   useEffect(() => {
@@ -249,70 +285,79 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
   const handleImageSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-    
+
     const file = files[0];
     if (!file) return;
 
-    // Validate file type
-    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      toast.error("Please choose a JPG, PNG, or WEBP image.");
-      // Reset input for mobile compatibility
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
+    // Validate file type (mobile browsers can return HEIC/HEIF)
+    if (!file.type || !file.type.startsWith("image/") || !ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      toast.error("Please choose an image (JPG/PNG/WEBP). Some formats may not be supported.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
 
     // Validate file size
     if (file.size > MAX_IMAGE_SIZE) {
       toast.error("This image is too large. Please choose one under 5MB.");
-      // Reset input for mobile compatibility
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
+      if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
 
-    // Create a blob URL for preview - mobile safe approach
+    setIsImageReady(false);
+
+    // Mobile-safe: read into memory first, then enable Send.
     const reader = new FileReader();
     reader.onload = (event) => {
-      const result = event.target?.result as string;
-      if (result) {
-        // Clean up previous preview URL if exists
-        if (imagePreview) {
-          URL.revokeObjectURL(imagePreview);
-        }
+      const result = event.target?.result;
+      if (typeof result === "string" && result) {
         setImagePreview(result);
         setSelectedImage(file);
+        setIsImageReady(true);
+      } else {
+        toast.error("Couldn't read the image. Please try again.");
+        if (fileInputRef.current) fileInputRef.current.value = "";
       }
     };
     reader.onerror = () => {
       toast.error("Couldn't read the image. Please try again.");
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
+      if (fileInputRef.current) fileInputRef.current.value = "";
     };
+
     reader.readAsDataURL(file);
-  }, [imagePreview]);
+  }, []);
 
   const clearSelectedImage = useCallback(() => {
     setSelectedImage(null);
     setImagePreview(null);
+    setIsImageReady(false);
     // Reset file input - important for mobile to allow re-selecting same file
     if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+      fileInputRef.current.value = "";
     }
   }, []);
 
   const uploadImage = async (file: File): Promise<string | null> => {
     if (!user) return null;
 
-    const fileExt = file.name.split('.').pop();
+    const mimeToExt: Record<string, string> = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "image/heic": "heic",
+      "image/heif": "heif",
+    };
+
+    const nameExt = file.name?.includes(".") ? file.name.split(".").pop() : undefined;
+    const fileExt = (nameExt || mimeToExt[file.type] || "jpg").toLowerCase();
+
     const fileName = `${user.id}/${Date.now()}.${fileExt}`;
 
     const { error: uploadError } = await supabase.storage
-      .from('chat-images')
-      .upload(fileName, file);
+      .from("chat-images")
+      .upload(fileName, file, {
+        contentType: file.type || undefined,
+        upsert: false,
+      });
 
     if (uploadError) {
       console.error("Upload error:", uploadError);
@@ -320,22 +365,26 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
       return null;
     }
 
-    const { data: publicUrl } = supabase.storage
-      .from('chat-images')
-      .getPublicUrl(fileName);
-
+    const { data: publicUrl } = supabase.storage.from("chat-images").getPublicUrl(fileName);
     return publicUrl.publicUrl;
   };
 
   const handleSend = async () => {
-    if ((!message.trim() && !selectedImage) || !user) return;
+    if (!user) return;
+    if ((!message.trim() && !selectedImage)) return;
+
+    // On mobile, ensure the file has been fully read into state before sending.
+    if (selectedImage && !isImageReady) {
+      toast.error("Image is still loading. Please wait a moment and try again.");
+      return;
+    }
 
     setUploadingImage(!!selectedImage);
 
     let imageUrl: string | null = null;
     if (selectedImage) {
       imageUrl = await uploadImage(selectedImage);
-      if (!imageUrl && selectedImage) {
+      if (!imageUrl) {
         setUploadingImage(false);
         return; // Upload failed
       }
@@ -348,7 +397,7 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
     const newMessage = {
       sender_id: user.id,
       receiver_id: chatId,
-      content: message.trim() || (imageUrl ? '' : ''),
+      content: message.trim() || (imageUrl ? "" : ""),
       destruct_at: destructAt,
       image_url: imageUrl,
     };
@@ -482,17 +531,36 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
             </Button>
           )}
           <div className="relative">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-br from-primary/50 to-accent/50 flex items-center justify-center text-sm font-medium">
-              {getInitials(contactName)}
-            </div>
-            <div className="absolute bottom-0 right-0 w-2.5 h-2.5 sm:w-3 sm:h-3 bg-online rounded-full border-2 border-background" />
+            {contactProfile?.avatar_url ? (
+              <img
+                src={contactProfile.avatar_url}
+                alt={contactName}
+                className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover"
+              />
+            ) : (
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-br from-primary/50 to-accent/50 flex items-center justify-center text-sm font-medium">
+                {getInitials(contactName)}
+              </div>
+            )}
+            {/* Online indicator - only show if contact allows it */}
+            {contactProfile?.show_online_status !== false && contactProfile?.is_online && (
+              <div className="absolute bottom-0 right-0 w-2.5 h-2.5 sm:w-3 sm:h-3 bg-green-500 rounded-full border-2 border-background" />
+            )}
           </div>
           <div>
             <div className="flex items-center gap-2">
               <h2 className="font-semibold text-foreground text-sm sm:text-base truncate max-w-[120px] sm:max-w-none">{contactName}</h2>
               <Shield className="w-4 h-4 text-primary shrink-0" />
             </div>
-            <p className="text-xs text-muted-foreground">Online • Encrypted</p>
+            <p className="text-xs text-muted-foreground">
+              {/* Show presence status based on privacy settings */}
+              {contactProfile?.show_online_status !== false && contactProfile?.is_online
+                ? 'Online'
+                : contactProfile?.show_last_seen !== false && contactProfile?.last_seen
+                  ? formatLastSeen(contactProfile.last_seen)
+                  : 'Offline'
+              } • Encrypted
+            </p>
           </div>
         </div>
 
@@ -717,10 +785,10 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
           <input
             type="file"
             ref={fileInputRef}
-            accept="image/jpeg,image/png,image/webp,image/*"
+            accept="image/*"
             capture={false}
             onChange={handleImageSelect}
-            className="hidden"
+            className="absolute w-0 h-0 opacity-0 overflow-hidden"
             aria-label="Select image"
           />
           <Button 
@@ -761,7 +829,7 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
             size="icon" 
             className="shrink-0 h-9 w-9 sm:h-10 sm:w-10"
             onClick={handleSend}
-            disabled={(!message.trim() && !selectedImage) || uploadingImage}
+            disabled={(!message.trim() && !selectedImage) || uploadingImage || (selectedImage && !isImageReady)}
           >
             <Send className="w-5 h-5" />
           </Button>

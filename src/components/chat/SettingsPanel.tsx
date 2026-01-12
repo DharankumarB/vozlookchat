@@ -14,10 +14,13 @@ import {
   Eye,
   Clock,
   Fingerprint,
-  Loader2
+  Loader2,
+  ArrowLeft
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -39,7 +42,13 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
   const [twoFactor, setTwoFactor] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [fullName, setFullName] = useState<string>("");
+  const [editMode, setEditMode] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editAvatarUrl, setEditAvatarUrl] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const editFileInputRef = useRef<HTMLInputElement>(null);
 
   const handleLogout = async () => {
     await signOut();
@@ -51,10 +60,11 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
     navigate("/");
   };
 
-  // Get user initials from email or name
-  const getUserInitials = () => {
-    if (user?.user_metadata?.full_name) {
-      return user.user_metadata.full_name
+  // Get user initials from name
+  const getUserInitials = (name?: string) => {
+    const displayName = name || fullName || user?.user_metadata?.full_name;
+    if (displayName) {
+      return displayName
         .split(' ')
         .map((n: string) => n[0])
         .join('')
@@ -68,9 +78,12 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
     fileInputRef.current?.click();
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !user) return;
+  const handleEditAvatarClick = () => {
+    editFileInputRef.current?.click();
+  };
+
+  const uploadAvatar = async (file: File): Promise<string | null> => {
+    if (!user) return null;
 
     // Validate file type
     if (!file.type.startsWith('image/')) {
@@ -79,7 +92,7 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
         description: "Please upload an image file",
         variant: "destructive",
       });
-      return;
+      return null;
     }
 
     // Validate file size (max 5MB)
@@ -89,27 +102,37 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
         description: "Please upload an image smaller than 5MB",
         variant: "destructive",
       });
-      return;
+      return null;
     }
+
+    // Create file path with timestamp to bust cache
+    const fileExt = file.name.split('.').pop();
+    const filePath = `${user.id}/avatar-${Date.now()}.${fileExt}`;
+
+    // Upload to storage
+    const { error: uploadError } = await supabase.storage
+      .from('avatars')
+      .upload(filePath, file, { upsert: true });
+
+    if (uploadError) throw uploadError;
+
+    // Get public URL
+    const { data: { publicUrl } } = supabase.storage
+      .from('avatars')
+      .getPublicUrl(filePath);
+
+    return publicUrl;
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user) return;
 
     setUploading(true);
 
     try {
-      // Create file path: userId/avatar.ext
-      const fileExt = file.name.split('.').pop();
-      const filePath = `${user.id}/avatar.${fileExt}`;
-
-      // Upload to storage
-      const { error: uploadError } = await supabase.storage
-        .from('avatars')
-        .upload(filePath, file, { upsert: true });
-
-      if (uploadError) throw uploadError;
-
-      // Get public URL
-      const { data: { publicUrl } } = supabase.storage
-        .from('avatars')
-        .getPublicUrl(filePath);
+      const publicUrl = await uploadAvatar(file);
+      if (!publicUrl) return;
 
       // Update profile with new avatar URL
       const { error: updateError } = await supabase
@@ -136,74 +159,258 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
     }
   };
 
-  // Fetch current avatar on open
+  const handleEditFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user) return;
+
+    setUploading(true);
+
+    try {
+      const publicUrl = await uploadAvatar(file);
+      if (publicUrl) {
+        setEditAvatarUrl(publicUrl);
+      }
+    } catch (error: any) {
+      console.error("Avatar upload error:", error);
+      toast({
+        title: "Upload failed",
+        description: error.message || "Failed to upload avatar",
+        variant: "destructive",
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleEditProfile = () => {
+    setEditName(fullName || user?.user_metadata?.full_name || "");
+    setEditAvatarUrl(avatarUrl);
+    setEditMode(true);
+  };
+
+  const handleSaveProfile = async () => {
+    if (!user) return;
+
+    setSaving(true);
+
+    try {
+      // Update profile in database
+      const { error: updateError } = await supabase
+        .from('profiles')
+        .update({ 
+          full_name: editName.trim(),
+          avatar_url: editAvatarUrl 
+        })
+        .eq('user_id', user.id);
+
+      if (updateError) throw updateError;
+
+      // Update local state
+      setFullName(editName.trim());
+      setAvatarUrl(editAvatarUrl);
+      setEditMode(false);
+
+      toast({
+        title: "Profile updated",
+        description: "Your profile has been updated successfully",
+      });
+    } catch (error: any) {
+      console.error("Profile update error:", error);
+      toast({
+        title: "Update failed",
+        description: error.message || "Failed to update profile",
+        variant: "destructive",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditMode(false);
+    setEditName("");
+    setEditAvatarUrl(null);
+  };
+
+  // Fetch current profile on open
   useEffect(() => {
     if (user && open) {
       supabase
         .from('profiles')
-        .select('avatar_url')
+        .select('avatar_url, full_name, show_online_status, show_last_seen')
         .eq('user_id', user.id)
         .single()
         .then(({ data }) => {
           if (data?.avatar_url) {
             setAvatarUrl(data.avatar_url);
           }
+          if (data?.full_name) {
+            setFullName(data.full_name);
+          }
+          // Load privacy settings
+          if (data?.show_online_status !== undefined) {
+            setOnlineStatus(data.show_online_status);
+          }
+          if (data?.show_last_seen !== undefined) {
+            setLastSeen(data.show_last_seen);
+          }
         });
     }
   }, [user, open]);
+
+  // Reset edit mode when dialog closes
+  useEffect(() => {
+    if (!open) {
+      setEditMode(false);
+    }
+  }, [open]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-hidden p-0 bg-card border-border">
         <DialogHeader className="p-6 border-b border-border">
-          <DialogTitle className="text-xl font-bold text-foreground">Settings</DialogTitle>
+          {editMode ? (
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleCancelEdit}
+                className="p-1 rounded-full hover:bg-secondary/50 transition-colors"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+              <DialogTitle className="text-xl font-bold text-foreground">Edit Profile</DialogTitle>
+            </div>
+          ) : (
+            <DialogTitle className="text-xl font-bold text-foreground">Settings</DialogTitle>
+          )}
         </DialogHeader>
 
-        {/* Content */}
-        <div className="overflow-y-auto max-h-[calc(90vh-80px)]">
-          {/* Profile Section */}
-          <div className="p-6 border-b border-border">
-            <div className="flex items-center gap-4">
+        {/* Edit Profile Mode */}
+        {editMode ? (
+          <div className="p-6 space-y-6">
+            {/* Avatar Edit */}
+            <div className="flex flex-col items-center gap-4">
               <div className="relative">
-                {avatarUrl ? (
+                {editAvatarUrl ? (
                   <img
-                    src={avatarUrl}
+                    src={editAvatarUrl}
                     alt="Avatar"
-                    className="w-20 h-20 rounded-2xl object-cover"
+                    className="w-24 h-24 rounded-full object-cover"
                   />
                 ) : (
-                  <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary to-accent flex items-center justify-center text-2xl font-bold text-primary-foreground">
-                    {getUserInitials()}
+                  <div className="w-24 h-24 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center text-3xl font-bold text-primary-foreground">
+                    {getUserInitials(editName)}
                   </div>
                 )}
                 <button 
-                  onClick={handleAvatarClick}
+                  onClick={handleEditAvatarClick}
                   disabled={uploading}
-                  className="absolute -bottom-1 -right-1 w-8 h-8 bg-secondary rounded-full flex items-center justify-center border-2 border-card hover:bg-secondary/80 transition-colors disabled:opacity-50"
+                  className="absolute -bottom-1 -right-1 w-8 h-8 bg-primary rounded-full flex items-center justify-center border-2 border-card hover:bg-primary/80 transition-colors disabled:opacity-50"
                 >
                   {uploading ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin text-primary-foreground" />
                   ) : (
-                    <Camera className="w-4 h-4" />
+                    <Camera className="w-4 h-4 text-primary-foreground" />
                   )}
                 </button>
                 <input
-                  ref={fileInputRef}
+                  ref={editFileInputRef}
                   type="file"
                   accept="image/*"
-                  onChange={handleFileChange}
+                  onChange={handleEditFileChange}
                   className="hidden"
                 />
               </div>
-              <div>
-                <h3 className="text-lg font-semibold text-foreground">
-                  {user?.user_metadata?.full_name || 'User'}
-                </h3>
-                <p className="text-sm text-muted-foreground">{user?.email}</p>
-                <p className="text-xs text-primary mt-1 cursor-pointer hover:underline">Edit Profile</p>
-              </div>
+              <p className="text-sm text-muted-foreground">Tap to change photo</p>
             </div>
+
+            {/* Name Edit */}
+            <div className="space-y-2">
+              <Label htmlFor="displayName" className="text-sm font-medium">Display Name</Label>
+              <Input
+                id="displayName"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="Enter your display name"
+                className="bg-secondary/50"
+              />
+            </div>
+
+            {/* Email (read-only) */}
+            <div className="space-y-2">
+              <Label className="text-sm font-medium text-muted-foreground">Email</Label>
+              <p className="text-sm text-foreground py-2 px-3 bg-secondary/30 rounded-md">
+                {user?.email}
+              </p>
+            </div>
+
+            {/* Save Button */}
+            <Button 
+              onClick={handleSaveProfile}
+              disabled={saving || !editName.trim()}
+              className="w-full"
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                "Save Changes"
+              )}
+            </Button>
           </div>
+        ) : (
+          <>
+            {/* Content */}
+            <div className="overflow-y-auto max-h-[calc(90vh-80px)]">
+              {/* Profile Section */}
+              <div className="p-6 border-b border-border">
+                <div className="flex items-center gap-4">
+                  <div className="relative">
+                    {avatarUrl ? (
+                      <img
+                        src={avatarUrl}
+                        alt="Avatar"
+                        className="w-20 h-20 rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-20 h-20 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center text-2xl font-bold text-primary-foreground">
+                        {getUserInitials()}
+                      </div>
+                    )}
+                    <button 
+                      onClick={handleAvatarClick}
+                      disabled={uploading}
+                      className="absolute -bottom-1 -right-1 w-8 h-8 bg-secondary rounded-full flex items-center justify-center border-2 border-card hover:bg-secondary/80 transition-colors disabled:opacity-50"
+                    >
+                      {uploading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Camera className="w-4 h-4" />
+                      )}
+                    </button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-semibold text-foreground">
+                      {fullName || user?.user_metadata?.full_name || 'User'}
+                    </h3>
+                    <p className="text-sm text-muted-foreground">{user?.email}</p>
+                    <button 
+                      onClick={handleEditProfile}
+                      className="text-xs text-primary mt-1 hover:underline"
+                    >
+                      Edit Profile
+                    </button>
+                  </div>
+                </div>
+              </div>
 
           {/* Privacy Settings */}
           <div className="p-6 border-b border-border">
@@ -230,7 +437,18 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
                     <p className="text-xs text-muted-foreground">Show when you're online</p>
                   </div>
                 </div>
-                <Switch checked={onlineStatus} onCheckedChange={setOnlineStatus} />
+                <Switch 
+                  checked={onlineStatus} 
+                  onCheckedChange={async (checked) => {
+                    setOnlineStatus(checked);
+                    if (user) {
+                      await supabase
+                        .from('profiles')
+                        .update({ show_online_status: checked })
+                        .eq('user_id', user.id);
+                    }
+                  }} 
+                />
               </div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -240,7 +458,18 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
                     <p className="text-xs text-muted-foreground">Show your last activity time</p>
                   </div>
                 </div>
-                <Switch checked={lastSeen} onCheckedChange={setLastSeen} />
+                <Switch 
+                  checked={lastSeen} 
+                  onCheckedChange={async (checked) => {
+                    setLastSeen(checked);
+                    if (user) {
+                      await supabase
+                        .from('profiles')
+                        .update({ show_last_seen: checked })
+                        .eq('user_id', user.id);
+                    }
+                  }} 
+                />
               </div>
             </div>
           </div>
@@ -316,7 +545,9 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
               Sign Out
             </Button>
           </div>
-        </div>
+            </div>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
