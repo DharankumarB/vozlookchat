@@ -149,6 +149,24 @@ export type Database = {
         }
         Relationships: []
       }
+      search_rate_limits: {
+        Row: {
+          search_count: number | null
+          user_id: string
+          window_start: string | null
+        }
+        Insert: {
+          search_count?: number | null
+          user_id: string
+          window_start?: string | null
+        }
+        Update: {
+          search_count?: number | null
+          user_id?: string
+          window_start?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
