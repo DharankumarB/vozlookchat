@@ -12,7 +12,9 @@ import {
   Image,
   Download,
   X,
-  ArrowLeft
+  ArrowLeft,
+  RotateCcw,
+  AlertCircle
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -40,6 +42,15 @@ interface Message {
   deleted_for_receiver: boolean;
   is_destructed: boolean;
   image_url: string | null;
+}
+
+interface FailedMessage {
+  id: string;
+  content: string;
+  imageFile: File | null;
+  imagePreview: string | null;
+  destructTime: DestructTime;
+  created_at: string;
 }
 
 interface UserProfile {
@@ -79,6 +90,8 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
   const [viewingImage, setViewingImage] = useState<string | null>(null);
   const [myProfile, setMyProfile] = useState<UserProfile | null>(null);
   const [contactProfile, setContactProfile] = useState<UserProfile | null>(null);
+  const [failedMessages, setFailedMessages] = useState<FailedMessage[]>([]);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
   const { user } = useAuth();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -379,25 +392,43 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
       return;
     }
 
+    // Store message data for potential retry
+    const messageContent = message.trim();
+    const messageImageFile = selectedImage;
+    const messageImagePreview = imagePreview;
+    const messageDestructTime = destructTime;
+
     setUploadingImage(!!selectedImage);
 
     let imageUrl: string | null = null;
-    if (selectedImage) {
-      imageUrl = await uploadImage(selectedImage);
+    if (messageImageFile) {
+      imageUrl = await uploadImage(messageImageFile);
       if (!imageUrl) {
+        // Upload failed - add to failed messages for retry
+        const failedMsg: FailedMessage = {
+          id: `failed-${Date.now()}`,
+          content: messageContent,
+          imageFile: messageImageFile,
+          imagePreview: messageImagePreview,
+          destructTime: messageDestructTime,
+          created_at: new Date().toISOString(),
+        };
+        setFailedMessages(prev => [...prev, failedMsg]);
+        setMessage("");
+        clearSelectedImage();
         setUploadingImage(false);
-        return; // Upload failed
+        return;
       }
     }
 
-    const destructAt = destructTime
-      ? new Date(Date.now() + destructTime * 1000).toISOString()
+    const destructAt = messageDestructTime
+      ? new Date(Date.now() + messageDestructTime * 1000).toISOString()
       : null;
 
     const newMessage = {
       sender_id: user.id,
       receiver_id: chatId,
-      content: message.trim() || (imageUrl ? "" : ""),
+      content: messageContent || (imageUrl ? "" : ""),
       destruct_at: destructAt,
       image_url: imageUrl,
     };
@@ -406,15 +437,69 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
 
     if (error) {
       console.error("Error sending message:", error);
-      toast.error("Message not sent. Please try again.");
+      // Add to failed messages for retry
+      const failedMsg: FailedMessage = {
+        id: `failed-${Date.now()}`,
+        content: messageContent,
+        imageFile: messageImageFile,
+        imagePreview: messageImagePreview,
+        destructTime: messageDestructTime,
+        created_at: new Date().toISOString(),
+      };
+      setFailedMessages(prev => [...prev, failedMsg]);
+      toast.error("Message not sent. Tap retry to try again.");
     } else {
-      setMessage("");
-      clearSelectedImage();
-      if (destructTime) {
+      if (messageDestructTime) {
         toast("🔒 Self-destruct enabled", { duration: 2000 });
       }
     }
+    setMessage("");
+    clearSelectedImage();
     setUploadingImage(false);
+  };
+
+  const handleRetry = async (failedMsg: FailedMessage) => {
+    if (!user) return;
+    
+    setRetryingId(failedMsg.id);
+
+    let imageUrl: string | null = null;
+    if (failedMsg.imageFile) {
+      imageUrl = await uploadImage(failedMsg.imageFile);
+      if (!imageUrl) {
+        setRetryingId(null);
+        toast.error("Upload failed. Please try again.");
+        return;
+      }
+    }
+
+    const destructAt = failedMsg.destructTime
+      ? new Date(Date.now() + failedMsg.destructTime * 1000).toISOString()
+      : null;
+
+    const newMessage = {
+      sender_id: user.id,
+      receiver_id: chatId,
+      content: failedMsg.content || (imageUrl ? "" : ""),
+      destruct_at: destructAt,
+      image_url: imageUrl,
+    };
+
+    const { error } = await supabase.from("messages").insert(newMessage);
+
+    if (error) {
+      console.error("Error retrying message:", error);
+      toast.error("Still couldn't send. Please try again.");
+    } else {
+      // Remove from failed messages on success
+      setFailedMessages(prev => prev.filter(m => m.id !== failedMsg.id));
+      toast.success("Message sent!");
+    }
+    setRetryingId(null);
+  };
+
+  const handleDismissFailedMessage = (id: string) => {
+    setFailedMessages(prev => prev.filter(m => m.id !== id));
   };
 
   const handleDownloadImage = async (imageUrl: string) => {
@@ -720,6 +805,66 @@ const ChatWindow = ({ chatId, contactName = "Contact", onBack }: ChatWindowProps
             );
           })
         )}
+
+        {/* Failed Messages with Retry */}
+        {failedMessages.map((failedMsg) => (
+          <div
+            key={failedMsg.id}
+            className="flex items-end gap-2 justify-end"
+          >
+            <div className="max-w-md px-4 py-3 rounded-2xl rounded-br-md bg-destructive/20 border border-destructive/40">
+              {failedMsg.imagePreview && (
+                <div className="mb-2">
+                  <img
+                    src={failedMsg.imagePreview}
+                    alt="Failed image"
+                    className="rounded-lg max-w-full max-h-64 object-cover opacity-70"
+                  />
+                </div>
+              )}
+              {failedMsg.content && <p className="text-sm text-foreground/70">{failedMsg.content}</p>}
+              <div className="flex items-center gap-2 mt-2">
+                <AlertCircle className="w-4 h-4 text-destructive" />
+                <span className="text-xs text-destructive">Failed to send</span>
+              </div>
+              <div className="flex items-center gap-2 mt-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() => handleRetry(failedMsg)}
+                  disabled={retryingId === failedMsg.id}
+                >
+                  {retryingId === failedMsg.id ? (
+                    <span className="flex items-center gap-1">
+                      <RotateCcw className="w-3 h-3 animate-spin" />
+                      Retrying...
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1">
+                      <RotateCcw className="w-3 h-3" />
+                      Retry
+                    </span>
+                  )}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs text-muted-foreground"
+                  onClick={() => handleDismissFailedMessage(failedMsg.id)}
+                >
+                  Dismiss
+                </Button>
+              </div>
+            </div>
+            <Avatar className="w-8 h-8 shrink-0">
+              <AvatarImage src={myProfile?.avatar_url || undefined} alt="Me" />
+              <AvatarFallback className="text-xs bg-gradient-to-br from-primary/50 to-accent/50">
+                {getInitials(myProfile?.full_name || "Me")}
+              </AvatarFallback>
+            </Avatar>
+          </div>
+        ))}
         
         {/* Typing Indicator */}
         {isOtherUserTyping && (
