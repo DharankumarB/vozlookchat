@@ -19,23 +19,79 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
   const { toast } = useToast();
 
   const handleAddContact = async () => {
-    const searchTerm = email.trim();
-    if (!searchTerm || !user) return;
+    const searchTermRaw = email.trim();
+    if (!searchTermRaw || !user) return;
+
+    const searchTerm = searchTermRaw.toLowerCase();
+
+    // Basic validation to avoid noisy backend calls
+    if (searchTerm.length < 3 || searchTerm.length > 255) {
+      toast({
+        title: "User not found",
+        description: "Please enter a valid email or username.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Self-contact prevention (by email if available)
+    const currentEmail = (user.email || "").toLowerCase();
+    if (currentEmail && searchTerm === currentEmail) {
+      toast({
+        title: "You cannot add yourself as a contact",
+        description: "Try adding a different user.",
+        variant: "destructive",
+      });
+      return;
+    }
 
     setIsLoading(true);
 
     try {
-      // Step 1: Search for user by email OR username using secure RPC function
-      const { data: searchResults, error: searchError } = await supabase
-        .rpc('search_user_by_email', { search_email: searchTerm });
+      // Fetch current user's username once to block self-add by username
+      const { data: myProfile, error: myProfileError } = await supabase
+        .from("profiles")
+        .select("username")
+        .eq("user_id", user.id)
+        .maybeSingle();
 
-      if (searchError) throw searchError;
+      if (myProfileError) {
+        // Non-fatal: we can still proceed, but keep errors user-friendly
+        console.warn("Unable to load current profile:", myProfileError);
+      }
 
-      // Step 2: If user does NOT exist, show "User not found"
+      const myUsername = (myProfile?.username || "").toLowerCase();
+      if (myUsername && searchTerm === myUsername) {
+        toast({
+          title: "You cannot add yourself as a contact",
+          description: "Try adding a different user.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Step 1: Search for user by email OR username using secure RPC
+      const { data: searchResults, error: searchError } = await supabase.rpc(
+        "search_user_by_email",
+        { search_email: searchTermRaw }
+      );
+
+      if (searchError) {
+        // Rate limit or backend error
+        console.error("Search error:", searchError);
+        toast({
+          title: "Unable to add contact. Please try again.",
+          description: "We couldn't verify that user right now.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Step 2: If user does NOT exist
       if (!searchResults || searchResults.length === 0) {
         toast({
           title: "User not found",
-          description: "We couldn't find anyone with that email or username. Please check and try again.",
+          description: "We couldn't find that user. Please check and try again.",
           variant: "destructive",
         });
         return;
@@ -43,54 +99,75 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
 
       const contactProfile = searchResults[0];
 
-      // Step 3: Check if user already exists in contacts
-      const { data: existingContact } = await supabase
-        .from('contacts')
-        .select('id')
-        .eq('user_id', user.id)
-        .eq('contact_user_id', contactProfile.user_id)
-        .maybeSingle();
-
-      // Step 4: If user already in contacts, show "User already in contact"
-      if (existingContact) {
+      // Safety: block self-add by id
+      if (contactProfile.user_id === user.id) {
         toast({
-          title: "Already added",
-          description: "This person is already in your contacts. You can find them in your contact list.",
+          title: "You cannot add yourself as a contact",
+          description: "Try adding a different user.",
           variant: "destructive",
         });
         return;
       }
 
-      // Step 5: User exists and is NOT in contacts - add the contact
-      const { error: insertError } = await supabase
-        .from('contacts')
-        .insert({
-          user_id: user.id,
-          contact_user_id: contactProfile.user_id,
-        });
+      // Step 3: Prevent duplicates (client-side check)
+      const { data: existingContact, error: existingError } = await supabase
+        .from("contacts")
+        .select("id")
+        .eq("user_id", user.id)
+        .eq("contact_user_id", contactProfile.user_id)
+        .maybeSingle();
 
-      if (insertError) throw insertError;
-
-      // Also add reverse contact so the other user can chat back
-      await supabase
-        .from('contacts')
-        .insert({
-          user_id: contactProfile.user_id,
-          contact_user_id: user.id,
+      if (existingError) {
+        console.error("Duplicate check failed:", existingError);
+        toast({
+          title: "Unable to add contact. Please try again.",
+          description: "We couldn't check your contacts right now.",
+          variant: "destructive",
         });
+        return;
+      }
+
+      if (existingContact) {
+        toast({
+          title: "User already in contacts",
+          description: "This person is already in your contacts.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Step 4: Create contact relationship (current user -> contact)
+      const { error: insertError } = await supabase.from("contacts").insert({
+        user_id: user.id,
+        contact_user_id: contactProfile.user_id,
+      });
+
+      if (insertError) {
+        console.error("Insert error:", insertError);
+        toast({
+          title: "Unable to add contact. Please try again.",
+          description: "The contact could not be added.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // IMPORTANT: Do not attempt bidirectional insertion here.
+      // Each user must add the other user to their own contacts to enable messaging.
 
       toast({
         title: "Contact added",
-        description: `${contactProfile.full_name || 'User'} has been added to your contacts`,
+        description: `${contactProfile.full_name || contactProfile.username || "User"} has been added to your contacts.`,
       });
+
       onContactAdded?.();
       setOpen(false);
       setEmail("");
     } catch (error) {
-      console.error('Error adding contact:', error);
+      console.error("Error adding contact:", error);
       toast({
-        title: "Something went wrong",
-        description: "Couldn't add contact right now. Please try again.",
+        title: "Unable to add contact. Please try again.",
+        description: "Something went wrong while adding this contact.",
         variant: "destructive",
       });
     } finally {
@@ -113,7 +190,7 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
           <div className="relative">
             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
-              placeholder="Enter email address..."
+              placeholder="Enter email or username..."
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="pl-10"
