@@ -43,8 +43,10 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
   const [uploading, setUploading] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [fullName, setFullName] = useState<string>("");
+  const [username, setUsername] = useState<string>("");
   const [editMode, setEditMode] = useState(false);
   const [editName, setEditName] = useState("");
+  const [editUsername, setEditUsername] = useState("");
   const [editAvatarUrl, setEditAvatarUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -184,6 +186,7 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
 
   const handleEditProfile = () => {
     setEditName(fullName || user?.user_metadata?.full_name || "");
+    setEditUsername(username || "");
     setEditAvatarUrl(avatarUrl);
     setEditMode(true);
   };
@@ -194,11 +197,44 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
     setSaving(true);
 
     try {
+      // Validate username format
+      const trimmedUsername = editUsername.trim().toLowerCase();
+      if (trimmedUsername && !/^[a-z0-9_]{3,20}$/.test(trimmedUsername)) {
+        toast({
+          title: "Invalid username",
+          description: "Username must be 3-20 characters, using only letters, numbers, and underscores",
+          variant: "destructive",
+        });
+        setSaving(false);
+        return;
+      }
+
+      // Check if username is already taken (if changed)
+      if (trimmedUsername && trimmedUsername !== username) {
+        const { data: existingUser } = await supabase
+          .from('profiles')
+          .select('user_id')
+          .eq('username', trimmedUsername)
+          .neq('user_id', user.id)
+          .maybeSingle();
+
+        if (existingUser) {
+          toast({
+            title: "Username taken",
+            description: "This username is already in use. Please choose another.",
+            variant: "destructive",
+          });
+          setSaving(false);
+          return;
+        }
+      }
+
       // Update profile in database
       const { error: updateError } = await supabase
         .from('profiles')
         .update({ 
           full_name: editName.trim(),
+          username: trimmedUsername || null,
           avatar_url: editAvatarUrl 
         })
         .eq('user_id', user.id);
@@ -207,6 +243,7 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
 
       // Update local state
       setFullName(editName.trim());
+      setUsername(trimmedUsername);
       setAvatarUrl(editAvatarUrl);
       setEditMode(false);
 
@@ -229,6 +266,7 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
   const handleCancelEdit = () => {
     setEditMode(false);
     setEditName("");
+    setEditUsername("");
     setEditAvatarUrl(null);
   };
 
@@ -237,7 +275,7 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
     if (user && open) {
       supabase
         .from('profiles')
-        .select('avatar_url, full_name, show_online_status, show_last_seen')
+        .select('avatar_url, full_name, username, show_online_status, show_last_seen')
         .eq('user_id', user.id)
         .single()
         .then(({ data }) => {
@@ -246,6 +284,9 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
           }
           if (data?.full_name) {
             setFullName(data.full_name);
+          }
+          if (data?.username) {
+            setUsername(data.username);
           }
           // Load privacy settings
           if (data?.show_online_status !== undefined) {
@@ -335,6 +376,22 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
               />
             </div>
 
+            {/* Username Edit */}
+            <div className="space-y-2">
+              <Label htmlFor="username" className="text-sm font-medium">Username</Label>
+              <Input
+                id="username"
+                value={editUsername}
+                onChange={(e) => setEditUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
+                placeholder="Choose a unique username"
+                className="bg-secondary/50"
+                maxLength={20}
+              />
+              <p className="text-xs text-muted-foreground">
+                3-20 characters, letters, numbers, and underscores only. Others can find you by this username.
+              </p>
+            </div>
+
             {/* Email (read-only) */}
             <div className="space-y-2">
               <Label className="text-sm font-medium text-muted-foreground">Email</Label>
@@ -401,6 +458,9 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
                     <h3 className="text-lg font-semibold text-foreground">
                       {fullName || user?.user_metadata?.full_name || 'User'}
                     </h3>
+                    {username && (
+                      <p className="text-sm text-primary">@{username}</p>
+                    )}
                     <p className="text-sm text-muted-foreground">{user?.email}</p>
                     <button 
                       onClick={handleEditProfile}
