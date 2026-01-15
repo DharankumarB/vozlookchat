@@ -184,6 +184,7 @@ export type Database = {
         Args: { search_email: string }
         Returns: {
           full_name: string
+          match_type: string
           user_id: string
           username: string
         }[]
