@@ -155,9 +155,10 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
       // IMPORTANT: Do not attempt bidirectional insertion here.
       // Each user must add the other user to their own contacts to enable messaging.
 
+      const matchTypeLabel = contactProfile.match_type === 'email' ? 'email' : 'username';
       toast({
         title: "Contact added",
-        description: `${contactProfile.full_name || contactProfile.username || "User"} has been added to your contacts.`,
+        description: `${contactProfile.full_name || contactProfile.username || "User"} was found by ${matchTypeLabel} and added to your contacts.`,
       });
 
       onContactAdded?.();
