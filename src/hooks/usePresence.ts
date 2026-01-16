@@ -66,15 +66,11 @@ export const usePresence = ({ userId }: UsePresenceOptions) => {
     };
 
     // Handle before unload (closing tab/browser)
+    // Note: We call setOffline() as best-effort. The periodic heartbeat
+    // (every 30s) ensures the user will show offline within ~30 seconds
+    // even if the page closes before this completes.
     const handleBeforeUnload = () => {
-      // Use sendBeacon for reliable offline status on page close
-      const url = `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/profiles?user_id=eq.${userId}`;
-      const body = JSON.stringify({ 
-        is_online: false, 
-        last_seen: new Date().toISOString() 
-      });
-      
-      navigator.sendBeacon?.(url, new Blob([body], { type: 'application/json' }));
+      setOffline();
     };
 
     // Handle window focus/blur
