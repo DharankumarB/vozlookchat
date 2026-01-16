@@ -118,12 +118,18 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
 
     if (uploadError) throw uploadError;
 
-    // Get public URL
-    const { data: { publicUrl } } = supabase.storage
+    // Get signed URL (bucket is now private for security)
+    // Use a long expiry (1 year) since avatar URLs are stored in profiles
+    const { data: signedData, error: signedError } = await supabase.storage
       .from('avatars')
-      .getPublicUrl(filePath);
+      .createSignedUrl(filePath, 60 * 60 * 24 * 365); // 1 year expiry
 
-    return publicUrl;
+    if (signedError || !signedData?.signedUrl) {
+      console.error('Error creating signed URL:', signedError);
+      throw new Error('Failed to create avatar URL');
+    }
+
+    return signedData.signedUrl;
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
