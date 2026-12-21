@@ -20,18 +20,106 @@ interface AddContactDialogProps {
   onContactAdded?: () => void;
 }
 
+interface ContactOperationError {
+  code: string;
+  details: string;
+  hint: string;
+  message: string;
+  name: string;
+  status?: number;
+}
+
+const getContactOperationError = (error: unknown): ContactOperationError => {
+  if (!error || typeof error !== "object") {
+    return { code: "", details: "", hint: "", message: String(error), name: "" };
+  }
+
+  const details = error as Record<string, unknown>;
+  return {
+    code: typeof details.code === "string" ? details.code : "",
+    details: typeof details.details === "string" ? details.details : "",
+    hint: typeof details.hint === "string" ? details.hint : "",
+    message: typeof details.message === "string" ? details.message : "",
+    name: typeof details.name === "string" ? details.name : "",
+    status: typeof details.status === "number" ? details.status : undefined,
+  };
+};
+
+const getContactSearchFeedback = (error: unknown) => {
+  const details = getContactOperationError(error);
+  const message = details.message.toLowerCase();
+
+  if (
+    details.status === 401 ||
+    details.code === "PGRST301" ||
+    details.code === "refresh_token_not_found" ||
+    details.name === "AuthSessionMissingError" ||
+    /jwt.*(expired|invalid)|session.*(missing|expired)|not authenticated/.test(message)
+  ) {
+    return {
+      title: "Sign in required",
+      description: "Your session has expired. Sign in again to search for contacts.",
+    };
+  }
+
+  if (
+    details.name === "AuthRetryableFetchError" ||
+    details.status === 0 ||
+    /failed to fetch|network error|network request failed|load failed/.test(message)
+  ) {
+    return {
+      title: "Connection problem",
+      description: "Check your internet connection and try searching again.",
+    };
+  }
+
+  if (/rate limit/.test(message)) {
+    return {
+      title: "Search limit reached",
+      description: "Please wait a while before searching again.",
+    };
+  }
+
+  return {
+    title: "Search unavailable",
+    description: "Contact search is temporarily unavailable. Please try again later.",
+  };
+};
+
+const logContactOperationError = (context: string, error: unknown) => {
+  if (import.meta.env.DEV) {
+    console.error(context, getContactOperationError(error));
+  }
+};
+
 const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [foundUser, setFoundUser] = useState<FoundUser | null>(null);
   const [isAdding, setIsAdding] = useState(false);
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const { toast } = useToast();
 
   const handleSearch = async () => {
     const searchTermRaw = email.trim();
-    if (!searchTermRaw || !user) return;
+    if (!searchTermRaw) {
+      toast({
+        title: "Enter an email or username",
+        description: "Add an email address or username to search.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!user || !session) {
+      toast({
+        title: "Sign in required",
+        description: "Sign in again before searching for contacts.",
+        variant: "destructive",
+      });
+      return;
+    }
 
     const searchTerm = searchTermRaw.toLowerCase();
     setFoundUser(null);
@@ -45,7 +133,7 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
       return;
     }
 
-    const currentEmail = (user.email || "").toLowerCase();
+    const currentEmail = (user.email || "").trim().toLowerCase();
     if (currentEmail && searchTerm === currentEmail) {
       toast({
         title: "You cannot add yourself",
@@ -58,13 +146,15 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
     setIsLoading(true);
 
     try {
-      const { data: myProfile } = await supabase
+      const { data: myProfile, error: profileError } = await supabase
         .from("profiles")
         .select("username")
         .eq("user_id", user.id)
         .maybeSingle();
 
-      const myUsername = (myProfile?.username || "").toLowerCase();
+      if (profileError) throw profileError;
+
+      const myUsername = (myProfile?.username || "").trim().toLowerCase();
       if (myUsername && searchTerm === myUsername) {
         toast({
           title: "You cannot add yourself",
@@ -76,23 +166,15 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
 
       const { data: searchResults, error: searchError } = await supabase.rpc(
         "search_user_by_email",
-        { search_email: searchTermRaw }
+        { search_email: searchTerm }
       );
 
-      if (searchError) {
-        console.error("Search error:", searchError);
-        toast({
-          title: "Search failed",
-          description: "Unable to search. Please try again.",
-          variant: "destructive",
-        });
-        return;
-      }
+      if (searchError) throw searchError;
 
       if (!searchResults || searchResults.length === 0) {
         toast({
-          title: "User not found",
-          description: "No user found with that email or username.",
+          title: "No account found",
+          description: "No VozChat account matches that email or username.",
           variant: "destructive",
         });
         return;
@@ -110,12 +192,14 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
       }
 
       // Check if already a contact
-      const { data: existingContact } = await supabase
+      const { data: existingContact, error: contactLookupError } = await supabase
         .from("contacts")
         .select("id")
         .eq("user_id", user.id)
         .eq("contact_user_id", contactProfile.user_id)
         .maybeSingle();
+
+      if (contactLookupError) throw contactLookupError;
 
       if (existingContact) {
         toast({
@@ -126,22 +210,13 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
         return;
       }
 
-      // Fetch avatar for preview
-      const { data: profileData } = await supabase
-        .from("profiles")
-        .select("avatar_url")
-        .eq("user_id", contactProfile.user_id)
-        .maybeSingle();
-
-      setFoundUser({
-        ...contactProfile,
-        avatar_url: profileData?.avatar_url,
-      });
+      setFoundUser(contactProfile);
     } catch (error) {
-      console.error("Error searching:", error);
+      logContactOperationError("Contact search failed", error);
+      const feedback = getContactSearchFeedback(error);
       toast({
-        title: "Search failed",
-        description: "Something went wrong. Please try again.",
+        title: feedback.title,
+        description: feedback.description,
         variant: "destructive",
       });
     } finally {
@@ -150,7 +225,16 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
   };
 
   const handleAddContact = async () => {
-    if (!foundUser || !user) return;
+    if (!foundUser) return;
+
+    if (!user || !session) {
+      toast({
+        title: "Sign in required",
+        description: "Your session has expired. Sign in again to add this contact.",
+        variant: "destructive",
+      });
+      return;
+    }
 
     setIsAdding(true);
 
@@ -161,10 +245,20 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
       });
 
       if (insertError) {
-        console.error("Insert error:", insertError);
+        if (insertError.code === "23505") {
+          toast({
+            title: "Already in contacts",
+            description: "This person is already in your contacts.",
+            variant: "destructive",
+          });
+          return;
+        }
+
+        logContactOperationError("Adding contact failed", insertError);
+        const feedback = getContactSearchFeedback(insertError);
         toast({
-          title: "Failed to add contact",
-          description: "The contact could not be added.",
+          title: feedback.title === "Search unavailable" ? "Failed to add contact" : feedback.title,
+          description: feedback.description,
           variant: "destructive",
         });
         return;
@@ -180,10 +274,11 @@ const AddContactDialog = ({ onContactAdded }: AddContactDialogProps) => {
       setEmail("");
       setFoundUser(null);
     } catch (error) {
-      console.error("Error adding contact:", error);
+      logContactOperationError("Adding contact failed", error);
+      const feedback = getContactSearchFeedback(error);
       toast({
-        title: "Failed to add contact",
-        description: "Something went wrong.",
+        title: feedback.title === "Search unavailable" ? "Failed to add contact" : feedback.title,
+        description: feedback.description,
         variant: "destructive",
       });
     } finally {
