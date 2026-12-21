@@ -1,14 +1,14 @@
-# VOZLOOK Secure Connect
+# VozChat
 
 Create a complete UI/UX design in Figma for a secure, private, end-to-end encrypted messaging web application similar to Signal, but designed purely as a WEBSITE (not mobile app).
 
-Brand Name: VOZLOOK
-Product Name: VOZLOOK Secure Chat
+Brand Name: VozChat
+Product Name: VozChat
 
 --------------------------------------------------
 CORE PURPOSE
 --------------------------------------------------
-VOZLOOK Secure Chat is a privacy-focused, modern web messaging platform designed for personal and professional communication with maximum security, minimal distractions, and a premium feel.
+VozChat is a privacy-focused, modern web messaging platform designed for personal and professional communication with maximum security, minimal distractions, and a premium feel.
 
 --------------------------------------------------
 DESIGN STYLE & BRANDING
@@ -53,7 +53,7 @@ SCREENS TO DESIGN (MANDATORY)
   - Privacy Policy
   - Terms
   - Contact
-  - Powered by VOZLOOK
+  - Powered by VozChat
 
 --------------------------------------------------
 
@@ -69,7 +69,7 @@ SCREENS TO DESIGN (MANDATORY)
 
 3️⃣ MAIN CHAT DASHBOARD (CORE SCREEN)
 • Left Sidebar:
-  - VOZLOOK logo
+  - VozChat logo
   - Search bar
   - Chat list with:
     - Profile image
@@ -156,7 +156,7 @@ DELIVERABLE REQUIREMENTS
 --------------------------------------------------
 REFERENCE NOTE
 --------------------------------------------------
-The inspiration is Signal’s privacy-first approach, but the visual design must be original, web-centric, and branded uniquely as VOZLOOK.
+The inspiration is Signal’s privacy-first approach, but the visual design must be original, web-centric, and branded uniquely as VozChat.
 
 Do NOT copy Signal UI.
 Create a fresh, premium, web-based secure chat experience.

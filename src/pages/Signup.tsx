@@ -68,7 +68,7 @@ const Signup = () => {
     } else {
       toast({
         title: "Account created!",
-        description: "Welcome to VOZLOOK Secure Chat",
+        description: "Welcome to VozChat",
       });
       navigate("/chat");
     }
@@ -95,7 +95,7 @@ const Signup = () => {
             <div className="w-32 h-32 mx-auto mb-8 rounded-3xl bg-gradient-to-br from-accent to-primary flex items-center justify-center glow-accent">
               <User className="w-16 h-16 text-accent-foreground" />
             </div>
-            <h2 className="text-2xl font-bold text-foreground mb-4">Join VOZLOOK</h2>
+            <h2 className="text-2xl font-bold text-foreground mb-4">Join VozChat</h2>
             <p className="text-muted-foreground max-w-sm">
               Create your secure account and start private conversations in seconds.
             </p>

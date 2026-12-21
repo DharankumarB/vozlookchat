@@ -23,14 +23,14 @@ const Logo = ({ size = "md", showText = true }: LogoProps) => {
       <div className={`${sizeClasses[size]} relative`}>
         <img 
           src={vozlookLogo} 
-          alt="VOZLOOK Logo" 
+          alt="VozChat logo" 
           className="w-full h-full object-contain"
         />
       </div>
       {showText && (
         <div className="flex flex-col">
           <span className={`${textSizes[size]} font-bold tracking-tight text-gradient`}>
-            VOZLOOK
+            VozChat
           </span>
           {size === "lg" && (
             <span className="text-xs text-muted-foreground tracking-widest uppercase">
