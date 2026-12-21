@@ -327,7 +327,10 @@ const SettingsPanel = ({ open, onOpenChange }: SettingsPanelProps) => {
               <DialogTitle className="text-xl font-bold text-foreground">Edit Profile</DialogTitle>
             </div>
           ) : (
-            <DialogTitle className="text-xl font-bold text-foreground">Settings</DialogTitle>
+            <div>
+              <DialogTitle className="text-xl font-bold text-foreground">Settings</DialogTitle>
+              <p className="brand-signature mt-1 text-[9px]">A Product by VozLook Studios</p>
+            </div>
           )}
         </DialogHeader>
 

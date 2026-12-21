@@ -1,4 +1,5 @@
-import { MessageSquare, Shield, Lock } from "lucide-react";
+import { Shield, Lock } from "lucide-react";
+import Logo from "@/components/Logo";
 
 const EmptyChat = () => {
   return (
@@ -8,7 +9,7 @@ const EmptyChat = () => {
         <div className="relative w-24 h-24 mx-auto mb-8">
           <div className="absolute inset-0 bg-primary/20 rounded-3xl blur-xl" />
           <div className="relative w-full h-full bg-gradient-to-br from-primary/20 to-accent/20 rounded-3xl flex items-center justify-center border border-border">
-            <MessageSquare className="w-10 h-10 text-primary" />
+            <Logo size="lg" showText={false} />
           </div>
         </div>
 

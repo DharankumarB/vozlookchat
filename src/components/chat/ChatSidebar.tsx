@@ -458,6 +458,7 @@ const ChatSidebar = ({ selectedChat, onSelectChat, onOpenSettings, isMobile }: C
             <Shield className="w-4 h-4 text-primary" />
             <span>End-to-end encrypted</span>
           </div>
+          <p className="brand-signature mt-3 text-[9px]">A Product by VozLook Studios</p>
         </div>
       </div>
 
