@@ -8,11 +8,11 @@ interface UseTypingIndicatorProps {
 
 export const useTypingIndicator = ({ chatId, userId }: UseTypingIndicatorProps) => {
   const [isOtherUserTyping, setIsOtherUserTyping] = useState(false);
-  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   // Debounce function to stop sending typing after inactivity
-  const stopTypingTimeout = useRef<NodeJS.Timeout | null>(null);
+  const stopTypingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!userId || !chatId) return;

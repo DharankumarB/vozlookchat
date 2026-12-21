@@ -31,7 +31,7 @@ const CallDialog = ({ open, onOpenChange, contactName, isVideo = false }: CallDi
   }, [open]);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setInterval>;
     if (callStatus === 'connected') {
       interval = setInterval(() => {
         setDuration(d => d + 1);
