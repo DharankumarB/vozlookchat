@@ -57,8 +57,9 @@ const Login = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-pulse text-primary">Loading...</div>
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-3" role="status" aria-live="polite">
+        <Logo size="md" />
+        <span className="text-sm text-muted-foreground">Preparing your secure space...</span>
       </div>
     );
   }
@@ -161,7 +162,7 @@ const Login = () => {
         <div className="relative z-10 flex items-center justify-center w-full p-16">
           <div className="text-center">
             <div className="w-32 h-32 mx-auto mb-8 rounded-3xl bg-gradient-to-br from-primary to-accent flex items-center justify-center glow-primary">
-              <Lock className="w-16 h-16 text-primary-foreground" />
+              <Logo size="lg" showText={false} />
             </div>
             <h2 className="text-2xl font-bold text-foreground mb-4">Your privacy matters</h2>
             <p className="text-muted-foreground max-w-sm">

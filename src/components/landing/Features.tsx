@@ -39,7 +39,7 @@ const Features = () => {
     <section id="features" className="relative py-24 px-6">
       <div className="max-w-6xl mx-auto">
         {/* Section Header */}
-        <div className="text-center mb-16">
+        <div id="security" className="text-center mb-16">
           <h2 className="text-3xl md:text-4xl font-bold mb-4">
             Security Without <span className="text-gradient">Sacrifice</span>
           </h2>

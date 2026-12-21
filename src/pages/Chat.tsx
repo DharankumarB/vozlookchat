@@ -4,6 +4,7 @@ import ChatSidebar from "@/components/chat/ChatSidebar";
 import ChatWindow from "@/components/chat/ChatWindow";
 import EmptyChat from "@/components/chat/EmptyChat";
 import SettingsPanel from "@/components/chat/SettingsPanel";
+import Logo from "@/components/Logo";
 import { useAuth } from "@/hooks/useAuth";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePresence } from "@/hooks/usePresence";
@@ -35,8 +36,9 @@ const Chat = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-pulse text-primary">Loading...</div>
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-3" role="status" aria-live="polite">
+        <Logo size="md" />
+        <span className="text-sm text-muted-foreground">Preparing your secure space...</span>
       </div>
     );
   }

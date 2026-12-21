@@ -1,17 +1,18 @@
 import Logo from "@/components/Logo";
-import { Github, Twitter } from "lucide-react";
+import vozlookLogo from "@/assets/vozlook-studios.png";
 
 const Footer = () => {
   return (
-    <footer className="border-t border-border py-12 px-6">
-      <div className="max-w-6xl mx-auto">
+    <footer id="about" className="border-t border-border/70 bg-black/10 px-6 py-14">
+      <div className="mx-auto max-w-6xl">
         <div className="grid md:grid-cols-4 gap-8 mb-12">
           {/* Brand */}
           <div className="md:col-span-1">
             <Logo size="sm" />
             <p className="text-sm text-muted-foreground mt-4">
-              Secure messaging for the modern world. Your privacy is our priority.
+              Private conversations, thoughtfully made for the people who matter.
             </p>
+            <p className="brand-signature mt-4 text-[10px]">A Product by VozLook Studios</p>
           </div>
 
           {/* Product */}
@@ -49,9 +50,9 @@ const Footer = () => {
         </div>
 
         {/* Bottom */}
-        <div className="flex flex-col md:flex-row items-center justify-between pt-8 border-t border-border gap-6">
+        <div className="flex flex-col items-center justify-between gap-6 border-t border-border pt-8 text-center md:flex-row md:text-left">
           <p className="text-sm text-muted-foreground">
-            © 2026 VozLook Studios. All Rights Reserved.
+            © 2026 VozLook Studios. All rights reserved.
           </p>
           <div className="flex items-center gap-6 md:gap-8">
             <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
@@ -64,13 +65,12 @@ const Footer = () => {
               Contact
             </a>
           </div>
-          <div className="flex items-center gap-4">
-            <a href="#" className="text-muted-foreground hover:text-foreground transition-colors">
-              <Twitter className="w-5 h-5" />
-            </a>
-            <a href="#" className="text-muted-foreground hover:text-foreground transition-colors">
-              <Github className="w-5 h-5" />
-            </a>
+          <div className="flex items-center gap-3">
+            <img src={vozlookLogo} alt="VozLook Studios" className="h-9 w-9 object-contain" />
+            <div>
+              <p className="text-xs font-medium text-foreground">Designed &amp; Developed by VozLook Studios</p>
+              <p className="mt-1 text-[10px] tracking-[0.12em] text-muted-foreground">Imagine. Design. Build. Impact.</p>
+            </div>
           </div>
         </div>
       </div>
